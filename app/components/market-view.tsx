@@ -32,17 +32,18 @@ export function MarketView({ market: m, config, position, onChange, detail }: Pr
         return (
           <section key={n} aria-label={side.label}>
             <h3>{side.label}</h3>
-            <p>{ret === undefined ? (at === 'open' ? 'Starts measuring when betting closes' : 'Return not available') : `${percent(ret)} ${r.final ? 'final' : 'so far (estimate)'}`}</p>
-            <p>Pool: {usdc(pool)} USDC.{m.state === 0 && (pays ? ` Pays ${pays.toFixed(2)} USDC per 1 USDC if it wins, at current pools.` : ' Needs bets on both sides, or everyone is refunded.')}</p>
+            <p>{ret === undefined ? (at === 'open' ? 'Return is measured from when betting closes' : at === 'locked' ? 'Waiting for the starting prices' : at === 'voided' || at === 'refunding' ? 'No result' : 'Return not available right now') : `${percent(ret)} ${r.final ? 'final return' : 'return so far (estimate)'}`}</p>
+            <p>Total bets: {usdc(pool)} USDC.{m.state === 0 && (pays ? ` Each 1 USDC bet here pays ${pays.toFixed(2)} USDC if this side wins${at === 'open' ? '. This changes as people bet' : ''}.` : ' Needs bets on both sides, or everyone is refunded.')}</p>
             <ul>
               {side.ids.map((id, i) => {
                 const c = prices?.coins[id];
-                return <li key={id}>{c?.image && <img src={c.image} alt="" width={20} height={20} loading="lazy" />} {c?.name ?? id} {c?.symbol} {(side.weights[i] / 100).toFixed(1)}%{c && ` $${c.usd.toLocaleString('en-US', { maximumSignificantDigits: 5 })}`}</li>;
+                return <li key={id}>{c?.image && <img src={c.image} alt="" width={20} height={20} loading="lazy" />} {c?.name ?? id} {c?.symbol} {(side.weights[i] / 100).toFixed(1)}% of basket{c && `, $${c.usd.toLocaleString('en-US', { maximumSignificantDigits: 5 })}`}</li>;
               })}
             </ul>
           </section>
         );
       })}
+      {prices && at !== 'open' && <p>Coin prices shown are current. They are not the prices used to settle.</p>}
       {prices && <Attribution />}
       {prices?.stale && <p>Prices last updated {Math.max(1, Math.round((now - prices.at / 1000) / 60))} minutes ago.</p>}
       {error && !prices && <p role="alert">{error}</p>}

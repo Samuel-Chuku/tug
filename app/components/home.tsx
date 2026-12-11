@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { arrange, collectable, usdc } from '../lib/market.ts';
+import { arrange, betStatus, myBets, usdc } from '../lib/market.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
 import { useApi, useNow } from './hooks.ts';
+import { HowItWorks } from './how-it-works.tsx';
 import { MarketView } from './market-view.tsx';
 
 export function useTug() {
@@ -11,22 +12,39 @@ export function useTug() {
   const all = useApi<{ markets: Market[]; config: Config }>('/api/markets', 15_000);
   const mine = useApi<{ positions: Position[] }>(publicKey ? `/api/positions?owner=${publicKey.toBase58()}` : undefined, 30_000);
   const positions = publicKey ? mine.data?.positions ?? [] : [];
-  return { ...all, positions, refresh: () => { void all.reload(); void mine.reload(); } };
+  return { ...all, positions, connected: !!publicKey, betsLoaded: !!mine.data, betsError: mine.error, refresh: () => { void all.reload(); void mine.reload(); } };
 }
 
 export function Home() {
-  const { data, error, positions, refresh } = useTug(), now = useNow();
-  if (!data || !now) return <p role="status">{error ?? 'Loading markets…'}</p>;
-  const { open, live, past } = arrange(data.markets, now), pos = (m: Market) => positions.find(p => p.marketId === m.id);
-  const due = data.markets.flatMap(m => { const p = pos(m), c = p && collectable(m, p); return c ? [{ m, c }] : []; });
-  const show = (m: Market) => <MarketView key={m.id} market={m} config={data.config} position={pos(m)} onChange={refresh} />;
+  const tug = useTug(), now = useNow();
   return (
     <>
-      {due.length > 0 && <section aria-label="Ready to collect"><h2>Ready to collect</h2><ul>{due.map(({ m, c }) => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}: {usdc(c.amount)} USDC</Link></li>)}</ul></section>}
+      {tug.data && now > 0 ? <Markets {...tug} markets={tug.data.markets} config={tug.data.config} now={now} /> : <p role="status">{tug.error ?? 'Loading markets…'}</p>}
+      <HowItWorks config={tug.data?.config} />
+    </>
+  );
+}
+
+type MarketsProps = Pick<ReturnType<typeof useTug>, 'positions' | 'connected' | 'betsLoaded' | 'betsError' | 'refresh'> & { markets: Market[]; config: Config; now: number };
+
+function Markets({ markets, config, now, positions, connected, betsLoaded, betsError, refresh }: MarketsProps) {
+  const { open, live, past } = arrange(markets, now), bets = myBets(markets, positions), due = bets.filter(b => b.due);
+  const show = (m: Market) => <MarketView key={m.id} market={m} config={config} position={positions.find(p => p.marketId === m.id)} onChange={refresh} />;
+  return (
+    <>
+      {due.length > 0 && <p><a href="#your-bets">You have {due.length === 1 ? '1 bet' : `${due.length} bets`} to collect</a></p>}
       {open && show(open)}
       {live && show(live)}
       {!open && !live && <p>No market is running right now. The next one opens soon.</p>}
       {past[0] && <p>Last market: <Link href={`/m/${past[0].id}`}>{past[0].a.label} vs {past[0].b.label}</Link></p>}
+      {connected && (
+        <section id="your-bets" aria-labelledby="your-bets-title">
+          <h2 id="your-bets-title">Your bets</h2>
+          {bets.length > 0
+            ? <ul>{bets.map(({ m, p }) => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>: {usdc(p.amount)} USDC on {p.side === 0 ? m.a.label : m.b.label}. {betStatus(m, p, now, config)}.</li>)}</ul>
+            : <p role="status">{betsLoaded ? 'You have not placed a bet yet.' : betsError ?? 'Loading your bets…'}</p>}
+        </section>
+      )}
     </>
   );
 }

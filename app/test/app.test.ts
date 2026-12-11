@@ -6,7 +6,7 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import * as onchain from '../../tests/lib.mjs';
 import bs58, { toKey } from '../lib/base58.ts';
 import * as tug from '../lib/tug.ts';
-import { arrange, collectable, countdown, liveReturn, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
+import { arrange, betStatus, collectable, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
 
 const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
@@ -82,6 +82,23 @@ test('amounts are read strictly', () => {
 test('the home page picks the right markets', () => {
   const ms = [market({ id: 'next', lockTs: 5000 }), market({ id: 'live', lockTs: 1000 }), market({ id: 'old', lockTs: 500, state: 1 }), market({ id: 'older', lockTs: 100, state: 2 })], r = arrange(ms, 2000);
   assert.deepEqual([r.open?.id, r.live?.id, r.past.map(m => m.id)], ['next', 'live', ['old', 'older']]);
+});
+
+test('each bet says where it stands', () => {
+  const st = (m: Partial<tug.Market>, p: Partial<tug.Position> = {}, now = 400) => betStatus(market(m), pos(p), now, config), won = { state: 1, winner: 0, feePaid: '200000' } as const;
+  assert.equal(st({}), 'Open for bets. Betting closes in 10m 00s. Pays 9.80 USDC if it wins, at current pools');
+  assert.equal(st({ poolA: '5000000', poolB: '10000000' }, { side: 1 }, 1050), 'Bets closed. Waiting for the starting prices. Pays 7.35 USDC if it wins');
+  assert.match(st({ openTs: 1090 }, {}, 22000), /^Live\. Ends in 10m 00s\. Pays 9\.80/);
+  assert.equal(st({ poolB: '0' }), 'Open for bets. Betting closes in 10m 00s'); assert.match(st({ poolB: '0' }, {}, 1001), /refund/);
+  assert.equal(st(won), 'Won 9.80 USDC. Ready to collect'); assert.equal(st(won, { claimed: true }), 'Won 9.80 USDC. Collected'); assert.equal(st(won, { side: 1 }), 'Lost');
+  assert.equal(st({ ...won, state: 3 }, { claimed: true }), 'Won 9.80 USDC. Collected');
+  assert.equal(st({ state: 2 }), 'Refund of 5.00 USDC ready'); assert.equal(st({ state: 2 }, { claimed: true }), 'Refunded');
+});
+
+test('your bets lists what to collect first', () => {
+  const ms = [market({ id: 'running', lockTs: 900 }), market({ id: 'lost', lockTs: 800, state: 1, winner: 1 }), market({ id: 'not mine', lockTs: 700 }), market({ id: 'refund', lockTs: 100, state: 2 })];
+  const r = myBets(ms, ['lost', 'running', 'refund'].map(marketId => pos({ marketId })));
+  assert.deepEqual(r.map(x => [x.m.id, x.due]), [['refund', true], ['running', false], ['lost', false]]);
 });
 
 test('small helpers', () => {

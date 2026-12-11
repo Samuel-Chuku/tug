@@ -50,8 +50,31 @@ export function collectable(m: Market, p: Position): { kind: 'claim' | 'refund';
   if (p.claimed || BigInt(p.amount) === 0n) return undefined;
   if (m.state === 2) return { kind: 'refund', amount: BigInt(p.amount) };
   if (m.state !== 1 || p.side !== m.winner) return undefined;
+  return { kind: 'claim', amount: share(m, p, BigInt(m.feePaid)) };
+}
+
+/** A position's part of the whole pool, after the fee, if its side wins. */
+function share(m: Market, p: Position, fee: bigint): bigint {
   const a = BigInt(m.poolA), b = BigInt(m.poolB);
-  return { kind: 'claim', amount: (BigInt(p.amount) * (a + b - BigInt(m.feePaid))) / (m.winner === 0 ? a : b) };
+  return (BigInt(p.amount) * (a + b - fee)) / (p.side === 0 ? a : b);
+}
+
+/** Where one bet stands, in words. */
+export function betStatus(m: Market, p: Position, now: number, c: Config): string {
+  const at = phase(m, now, c.toleranceS);
+  if (at === 'voided') return p.claimed ? 'Refunded' : `Refund of ${usdc(p.amount)} USDC ready`;
+  if (at === 'settled') return p.side !== m.winner ? 'Lost' : `Won ${usdc(share(m, p, BigInt(m.feePaid)))} USDC. ${p.claimed ? 'Collected' : 'Ready to collect'}`;
+  if (at === 'refunding') return PHASE_TEXT.refunding;
+  const a = BigInt(m.poolA), b = BigInt(m.poolB), time = at === 'open' ? `. Betting closes in ${countdown(m.lockTs - now)}` : at === 'live' ? `. Ends in ${countdown(m.endTs - now)}` : '';
+  const pays = a && b ? `. Pays ${usdc(share(m, p, ((a + b) * BigInt(c.feeBps)) / 10_000n))} USDC if it wins${at === 'open' ? ', at current pools' : ''}` : '';
+  return PHASE_TEXT[at] + time + pays;
+}
+
+/** A person's bets: anything to collect first, then bets still running, then finished ones. Newest first in each. */
+export function myBets(ms: Market[], ps: Position[]): { m: Market; p: Position; due: boolean }[] {
+  const all = ms.flatMap(m => { const p = ps.find(x => x.marketId === m.id); return p && BigInt(p.amount) > 0n ? [{ m, p, due: !!collectable(m, p) }] : []; });
+  const rank = (b: (typeof all)[number]) => (b.due ? 0 : b.m.state === 0 ? 1 : 2);
+  return all.sort((x, y) => rank(x) - rank(y) || y.m.lockTs - x.m.lockTs);
 }
 
 /** "12.5" to 12500000n. Undefined for anything that isn't a plain amount with at most 6 decimals. */

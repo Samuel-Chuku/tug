@@ -1,0 +1,151 @@
+# Tug
+
+**Back a crypto narrative. The best basket over 6 hours wins the pot.**
+
+Tug runs head-to-head markets between crypto narratives, such as *Real World Assets vs Memes*. Each side is a basket of 10 coins from a CoinGecko category. You back one side with USDC, and the basket with the higher 6-hour return wins the pool.
+
+**Every settlement is checkable.** Opening and closing prices are CoinGecko API responses with a cryptographic proof attached. The Solana program verifies that proof before it accepts a price, and anyone can recheck a market with one command.
+
+Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
+
+<!-- Before submission: demo video, live app link, and 2 to 4 screenshots go here. -->
+
+| | |
+|---|---|
+| Program (devnet) | [`EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S`](https://solscan.io/account/EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S?cluster=devnet) |
+| License | AGPL-3.0 |
+| Started | 9 December 2026 |
+
+## How a market works
+
+1. **Opens.** The keeper picks two CoinGecko categories, builds a 10-coin basket from each, and creates the market on Solana. The coins and weights can't change after that.
+2. **Takes bets.** You have up to 6 hours to back a side with at least 1 USDC.
+3. **Locks.** Betting closes first, and only then are the starting prices taken. Nobody can bet after seeing them.
+4. **Runs for 6 hours.**
+5. **Settles.** The closing prices are proven, the program computes both returns, and anyone can trigger the payout.
+
+Winners split the whole pool in proportion to their stakes, after a 2% fee. Everyone is refunded in full if one side has no bets, the two returns are within 0.01%, or a price proof doesn't arrive in time.
+
+**Baskets.** Each takes the 10 largest eligible coins in a category, weighted by market cap with a 25% cap. Stablecoins, wrapped and bridged tokens, coins trading under $1 million a day, and coins in both categories are left out.
+
+## How CoinGecko API is used
+
+CoinGecko data decides what every market contains and who wins it.
+
+| Endpoint | What it does in Tug |
+|---|---|
+| `/coins/markets?category=` | Finds each narrative's coins, market caps and volumes to build the baskets. Also fetches the coins that baskets exclude. |
+| `/simple/price` | **Settles the market.** One request returns all 20 coins' prices, at full precision, with a proof. |
+| `/coins/markets?ids=` | Names, logos and live prices in the app. For display only; it never affects a payout. |
+
+The settlement request runs through [Reclaim zkFetch](https://github.com/reclaimprotocol/zk-fetch), which produces a signed proof that CoinGecko's API returned exactly that response. The API key travels as a private header, so it never appears in the proof. [A test checks that.](tests/proof_secrecy.test.mjs)
+
+Prices are credited to CoinGecko everywhere they appear, including in the command line tool.
+
+## How Solana is used
+
+The [Anchor program](programs/tug/src) holds the money and makes the decisions:
+
+- **Custody.** Each market has its own USDC vault, owned by the program. The program can only pay bettors, the fee to the treasury, and a small reward to whoever submitted a proof.
+- **Proof verification on-chain.** The program hashes the proof with Keccak, recovers the signer with the `secp256k1_recover` syscall, and checks that it's a known Reclaim attestor. It also checks that the request is the one fixed at creation, and that both the proof and its submission fall in a 15-minute window. Then it reads all 20 prices. All of that takes about 97,000 compute units.
+- **Settlement.** The program computes returns in fixed-point arithmetic, so anyone can reproduce them to the last digit.
+
+```mermaid
+flowchart LR
+  CG[(CoinGecko API)]
+  K[Keeper]
+  R[Reclaim attestor]
+  P[(Tug program<br/>Solana devnet)]
+  U[Bettor]
+  V[Verify tool<br/>anyone]
+  CG -->|categories, market caps| K
+  K -->|price request| R
+  R -->|fetches 20 prices| CG
+  R -->|signed proof| K
+  K -->|creates markets, submits proofs| P
+  U -->|bets, claims| P
+  P -->|proofs and results| V
+```
+
+### On devnet
+
+Market [#202612114](https://solscan.io/account/71oejXosTykhaUKDAS7NCeKidfnzoHxCWJEwhotqobCN?cluster=devnet), *Real World Assets vs Memes*, a 1-hour test market:
+
+| Step | Transaction |
+|---|---|
+| Market created | [44P3PSfd…](https://solscan.io/tx/44P3PSfdcbdLmy6XPZm3vFBcNjg4Xh5CjLthx3ELMS7e1eArtXRiSPsNeghs8LkcAsWMbe59eWS5nSCF7VayYYWT?cluster=devnet) |
+| Opening prices proven | [5JBnmuz5…](https://solscan.io/tx/5JBnmuz5Q5Y2sxd4whqXyZdL3fjjM4hdAwqcKKWLmoKa6g9dC5NvD2de3FbDiUPk4R5zbRhVHLjtcqTRDLt1m4vZ?cluster=devnet) |
+
+## Check a market yourself
+
+You don't need any keys:
+
+```sh
+git clone https://github.com/Samuel-Chuku/tug.git
+cd tug/keeper && npm install && cd ..
+npm run verify -- 202612114
+```
+
+The tool ignores what the keeper and the program claim. It rebuilds the price proofs from Solana's transaction history, recovers who signed them, recomputes both returns, and prints PASS or FAIL for each check.
+
+## Run it
+
+You need Node 22.19 or newer. The keeper also needs Linux x64 with glibc.
+
+**The app**
+
+```sh
+cp .env.example .env.local    # set COINGECKO_API_KEY
+cd app && npm install
+npm run dev                   # http://localhost:3000
+```
+
+To bet, set your wallet to devnet and get test [USDC](https://faucet.circle.com) and [SOL](https://faucet.solana.com).
+
+**The tests**
+
+The program tests need the [Solana CLI](https://solana.com/docs/intro/installation) 4.4 or newer, with platform-tools v1.57. From the repo root:
+
+```sh
+npm install
+cargo-build-sbf --manifest-path programs/tug/Cargo.toml
+npm test                                    # program
+cd keeper && npm install && npm test        # keeper and verify tool
+cd ../app && npm install && npm test        # app
+```
+
+They cover every rule in the program, including a run of 200 random markets that accounts for every unit of USDC.
+
+**Your own deployment**
+
+1. Generate a program keypair at `target/deploy/tug-keypair.json`. Put its address in `declare_id!` in `programs/tug/src/lib.rs`, and in `PROGRAM` in both `keeper/src/lib/tug.ts` and `app/lib/tug.ts`.
+2. Build the program as above, then deploy it to devnet with `solana program deploy`.
+3. Fill in the rest of `.env.local`. You need a [Reclaim Builder](https://build.reclaimprotocol.org) organization token and a funded keeper keypair.
+4. From `keeper/`, run `npm run init-config -- <path to your deployer keypair>` once, then `npm start`.
+
+## What you're trusting
+
+- **Reclaim's attestor** to sign only what CoinGecko really returned. The program stores the list of accepted attestors, and the admin can update it.
+- **Tug's keeper** for the moment each price was taken. Some Reclaim proofs let the submitter choose the timestamp, and the program can't tell those apart, so only the keeper can submit. A dishonest keeper couldn't invent a price, but could pick a favorable one from about 10 minutes before the deadline to 15 minutes after. If the keeper goes offline, the market refunds.
+- **Tug's deployer**, who can upgrade the program while it's on devnet.
+
+## Known limits
+
+- The code has not been audited. It's a devnet prototype and isn't available for real money.
+- The free Reclaim plan limits how many prices can be proven each month, so markets stop at a fixed budget and refund instead of settling without a proof.
+- The program clears the prices it stores, but Solana's transaction history keeps the proofs. That's what makes markets checkable later.
+- The Tug team places small bets on both sides to get markets started. The app says so.
+
+## Repository
+
+| Folder | What's in it |
+|---|---|
+| [`programs/tug`](programs/tug) | The Solana program (Anchor, Rust) |
+| [`keeper`](keeper) | Creates, proves and settles markets |
+| [`cli`](cli) | The verify tool |
+| [`app`](app) | The web app (Next.js) |
+| [`tests`](tests) | Program tests |
+
+## License
+
+[AGPL-3.0](LICENSE). Data by [CoinGecko API](https://www.coingecko.com/en/api).

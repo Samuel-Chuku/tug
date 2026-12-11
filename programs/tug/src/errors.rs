@@ -4,6 +4,8 @@ use anchor_lang::prelude::*;
 pub enum TugError {
     #[msg("Only the keeper can do this")]
     NotKeeper,
+    #[msg("Only the buffer's submitter can close it")]
+    NotSubmitter,
     #[msg("Claim blob is malformed")]
     BadClaim,
     #[msg("Claim is for a different request")]

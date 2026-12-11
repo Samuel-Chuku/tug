@@ -199,3 +199,22 @@ test('buffer writes must be in order and within total_len', async () => {
   await rejects(s.send(s.keeper, t.writeBufferIx(s.keeper, s.config, b, 0, Buffer.alloc(11))), 'BadBufferWrite');
   await rejects(s.send(s.keeper, t.computeIx(), t.submitIx(s.keeper, s.config, s.market, b, 0)), 'BadClaim');
 });
+
+test('a rejected proof can be closed, and a good one is then accepted', async () => {
+  const s = await setup();
+  const before = s.svm.getBalance(s.keeper.address);
+  await rejects(s.submit(await claimWith({ timestampS: s.lockTs - 1 })), 'OutsideWindow');
+  const b = await t.bufferPda(s.market, s.keeper.address, 0);
+  await assert.rejects(s.load(t.s1Claim()), /already in use/); // the stuck buffer blocks a retry
+  await s.send(s.keeper, t.closeBufferIx(s.keeper, b, 0));
+  assert.equal(s.svm.getAccount(b).exists, false);
+  assert.ok(before - s.svm.getBalance(s.keeper.address) < 100_000n, 'rent came back; only fees were spent');
+  await s.submit(t.s1Claim());
+  assert.equal(s.read().openTs, TS);
+});
+
+test("a different signer can't close someone else's buffer", async () => {
+  const s = await setup(), b = await s.load(t.s1Claim());
+  await rejects(s.send(s.stranger, t.closeBufferIx(s.stranger, b, 0)), 'NotSubmitter');
+  assert.equal(s.svm.getAccount(b).exists, true);
+});

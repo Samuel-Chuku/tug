@@ -37,6 +37,11 @@ pub mod tug {
         Ok(())
     }
 
+    /// Clears a buffer whose proof was rejected, so a new one can be written.
+    pub fn close_buffer(_ctx: Context<CloseBuffer>, _kind: u8) -> Result<()> {
+        Ok(())
+    }
+
     pub fn submit_snapshot(ctx: Context<SubmitSnapshot>, kind: u8) -> Result<()> {
         let (config, market) = (&ctx.accounts.config, &mut ctx.accounts.market);
         let buffer = &ctx.accounts.buffer;
@@ -122,6 +127,20 @@ pub struct WriteBuffer<'info> {
     #[account(
         mut,
         seeds = [b"buf", buffer.market.as_ref(), keeper.key().as_ref(), &[buffer.kind]],
+        bump = buffer.bump
+    )]
+    pub buffer: Box<Account<'info, SnapshotBuffer>>,
+}
+
+#[derive(Accounts)]
+#[instruction(kind: u8)]
+pub struct CloseBuffer<'info> {
+    #[account(mut)]
+    pub submitter: Signer<'info>,
+    #[account(
+        mut, close = submitter,
+        has_one = submitter @ TugError::NotSubmitter,
+        seeds = [b"buf", buffer.market.as_ref(), buffer.submitter.as_ref(), &[kind]],
         bump = buffer.bump
     )]
     pub buffer: Box<Account<'info, SnapshotBuffer>>,

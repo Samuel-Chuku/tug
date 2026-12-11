@@ -73,3 +73,4 @@ export const computeIx = () => ({ programAddress: address('ComputeBudget11111111
 export const initBufferIx = (who, config, market, buffer, kind, len) => ix('init_buffer', [signer(who), acc(config, R), acc(market, R), acc(buffer, W), acc(SYSTEM, R)], Buffer.from([kind]), u16(len));
 export const writeBufferIx = (who, config, buffer, offset, bytes) => ix('write_buffer', [signer(who, AccountRole.READONLY_SIGNER), acc(config, R), acc(buffer, W)], u16(offset), u32(bytes.length), bytes);
 export const submitIx = (who, config, market, buffer, kind) => ix('submit_snapshot', [signer(who), acc(config, R), acc(market, W), acc(buffer, W)], Buffer.from([kind]));
+export const closeBufferIx = (who, buffer, kind) => ix('close_buffer', [signer(who), acc(buffer, W)], Buffer.from([kind]));

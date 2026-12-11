@@ -1,0 +1,81 @@
+use anchor_lang::prelude::*;
+
+pub const MAX_ATTESTORS: usize = 8;
+pub const MAX_BUFFER: usize = 3072;
+pub const KIND_OPEN: u8 = 0;
+pub const KIND_CLOSE: u8 = 1;
+pub const STATE_OPEN: u8 = 0;
+
+#[account]
+#[derive(InitSpace)]
+pub struct Config {
+    pub admin: Pubkey,
+    pub keeper: Pubkey,
+    pub treasury: Pubkey,
+    pub usdc_mint: Pubkey,
+    pub attestor_count: u8,
+    pub attestors: [[u8; 20]; MAX_ATTESTORS],
+    pub fee_bps: u16,
+    pub snapshot_reward: u64,
+    /// Snapshot window length, in seconds.
+    pub tolerance_s: u32,
+    pub void_grace_s: u32,
+    pub min_stake: u64,
+    pub max_stake: u64,
+    pub allow_short: bool,
+    pub paused: bool,
+    pub verification_mode: u8,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
+pub struct Side {
+    pub label: [u8; 24],
+    pub ids: [[u8; 40]; 10],
+    pub id_lens: [u8; 10],
+    pub weights: [u16; 10],
+}
+
+impl Side {
+    pub fn id(&self, i: usize) -> &[u8] {
+        &self.ids[i][..(self.id_lens[i] as usize).min(40)]
+    }
+}
+
+/// `ts == 0` means no snapshot yet.
+#[account]
+#[derive(InitSpace)]
+pub struct Market {
+    pub id: u64,
+    pub state: u8,
+    pub lock_ts: i64,
+    pub end_ts: i64,
+    pub side_a: Side,
+    pub side_b: Side,
+    pub params_hash: [u8; 32],
+    pub open_ts: i64,
+    pub open_prices: [u128; 20],
+    pub open_submitter: Pubkey,
+    pub close_ts: i64,
+    pub close_submitter: Pubkey,
+    pub pool_a: u64,
+    pub pool_b: u64,
+    pub fee_paid: u64,
+    pub winner: u8,
+    pub r_a: i128,
+    pub r_b: i128,
+    pub bump: u8,
+    pub vault_bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct SnapshotBuffer {
+    pub market: Pubkey,
+    pub submitter: Pubkey,
+    pub kind: u8,
+    pub total_len: u16,
+    pub bump: u8,
+    #[max_len(MAX_BUFFER)]
+    pub data: Vec<u8>,
+}

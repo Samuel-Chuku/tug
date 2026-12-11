@@ -1,0 +1,11 @@
+{
+  "name": "@tug/keeper",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@reclaimprotocol/client": "0.2.11",
+    "@reclaimprotocol/zk-fetch": "2.2.0"
+  }
+}

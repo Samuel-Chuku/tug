@@ -1,6 +1,6 @@
 /** The keeper. One loop: every 30 s, look at the chain and do whatever each market needs. */
 import type { KeyPairSigner } from '@solana/kit';
-import { getPosition, loadKeypair, marketsIn, openMarkets, send, usdcBalance } from './lib/chain.ts';
+import { getPosition, loadKeypair, marketsIn, openMarkets, send, solBalance, usdcBalance } from './lib/chain.ts';
 import { env } from './lib/env.ts';
 import { alert, errorText, log, sleep } from './lib/log.ts';
 import { getConfig, makerDeps, now, snapDeps } from './keeper.ts';
@@ -18,7 +18,7 @@ const seeds = seedPaths && ([await loadKeypair(seedPaths[0]), await loadKeypair(
 if (seeds && new Set([keeper, ...seeds].map(w => w.address)).size !== 3) throw new Error('the keeper and both seed wallets must be different');
 const seeder = seeds ? makeSeeder({
   now, alert, wallets: seeds, amount: 5_000_000n,
-  position: (m, w) => getPosition(m.address, w.address), balance: w => usdcBalance(w.address),
+  position: (m, w) => getPosition(m.address, w.address), balance: w => usdcBalance(w.address), sol: w => solBalance(w.address),
   bet: async (m, w, side, amount) => send(w, [await enterIx(w, m.address, side, amount)]),
   collect: async (m, w, kind) => send(w, [await createAtaIx(w, w.address), await (kind === 'claim' ? claimIx : refundIx)(w, m.address)]),
   finished: async () => [...(await marketsIn(STATE.settled)), ...(await marketsIn(STATE.voided))],

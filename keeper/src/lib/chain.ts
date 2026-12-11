@@ -102,6 +102,9 @@ export async function usdcBalance(owner: Address): Promise<bigint> {
   return d ? d.readBigUInt64LE(64) : 0n;
 }
 
+/** SOL, in lamports. */
+export const solBalance = async (owner: Address): Promise<bigint> => BigInt((await rpc('getBalance', owner, { commitment: 'confirmed' })).value);
+
 /** Every market that hasn't settled or voided yet. */
 export const openMarkets = (): Promise<Market[]> => marketsIn(STATE.open);
 

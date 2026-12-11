@@ -201,7 +201,7 @@ function seedRig(over: Partial<SeedDeps> = {}) {
   const bets: string[] = [], got: string[] = [], alerts: string[] = [], clock = { t: LOCK - 3600 }, held = new Map<string, tug.Position>();
   const wallets = [{ address: 'W1' }, { address: 'W2' }] as any;
   const d: SeedDeps = {
-    now: () => clock.t, wallets, amount: 5n, alert: async t => { alerts.push(t); }, balance: async () => 5n, finished: async () => [],
+    now: () => clock.t, wallets, amount: 5n, alert: async t => { alerts.push(t); }, balance: async () => 5n, sol: async () => 10n ** 9n, finished: async () => [],
     position: async (m, w) => held.get(`${m.id}-${w.address}`),
     bet: async (m, w, side, amount) => { bets.push(`${w.address}:${side}`); held.set(`${m.id}-${w.address}`, { side, amount, claimed: false }); return 'tx'; },
     collect: async (m, w, kind) => { got.push(`${m.id}:${w.address}:${kind}`); held.get(`${m.id}-${w.address}`)!.claimed = true; return 'tx'; }, ...over,
@@ -221,7 +221,9 @@ test('no starter bet is placed near lock, on a finished market, or when one wall
   const done = seedRig(); await done.s.seed(market({ state: 1 })); assert.deepEqual(done.bets, []);
   const poor = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 4n : 5n) });
   for (let i = 0; i < 10; i++) { await poor.s.seed(market()); poor.clock.t += 61; }
-  assert.deepEqual(poor.bets, []); assert.equal(poor.alerts.length, 1); assert.match(poor.alerts[0], /W2/);
+  assert.deepEqual(poor.bets, []); assert.equal(poor.alerts.length, 1); assert.match(poor.alerts[0], /W2 is low on devnet USDC/);
+  const noSol = seedRig({ sol: async w => ((w.address as string) === 'W2' ? 0n : 10n ** 9n) });
+  await noSol.s.seed(market()); assert.deepEqual(noSol.bets, []); assert.match(noSol.alerts[0], /W2 is low on devnet SOL/);
 });
 
 test('a half-placed starter bet is completed on the next try', async () => {

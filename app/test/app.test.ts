@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Keypair, PublicKey } from '@solana/web3.js';
+// @ts-ignore: the on-chain tests' own encoders, so the two check each other
+import * as onchain from '../../tests/lib.mjs';
+import bs58, { toKey } from '../lib/base58.ts';
+import * as tug from '../lib/tug.ts';
+import { arrange, collectable, countdown, liveReturn, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
+
+const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
+const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
+const market = (o: Partial<tug.Market> = {}): tug.Market => ({
+  id: '1', address: PublicKey.default.toBase58(), state: 0, lockTs: 1000, endTs: 22600, a: side(IDS.slice(0, 10)), b: side(IDS.slice(10)), openTs: 0, openPrices: Array(20).fill('0'), openSubmitter: '',
+  closeTs: 0, closeSubmitter: '', poolA: '5000000', poolB: '5000000', feePaid: '0', winner: 255, rA: '0', rB: '0', ...o,
+});
+const pos = (o: Partial<tug.Position> = {}): tug.Position => ({ marketId: '1', side: 0, amount: '5000000', claimed: false, ...o });
+const config: tug.Config = { feeBps: 200, minStake: '1000000', maxStake: '10000000', toleranceS: 900, paused: false };
+
+test('discriminators are right', () => {
+  for (const [name, b] of Object.entries(tug.DISC)) assert.deepEqual(b, [...createHash('sha256').update(name).digest().subarray(0, 8)], name);
+});
+
+test('addresses and instructions match the on-chain tests', async () => {
+  const me = Keypair.generate().publicKey, s = { address: me.toBase58() } as any, [config] = await onchain.configPda(), [m] = await onchain.marketPda(7);
+  const vault = await onchain.vaultPda(m), p = await onchain.positionPda(m, s.address), ata = tug.ataPda(me).toBase58(), key = new PublicKey(m);
+  assert.equal(tug.marketPda(7n).toBase58(), m); assert.equal(tug.bufferPda(key, me, 1).toBase58(), await onchain.bufferPda(m, s.address, 1));
+  const same = (mine: any, theirs: any) => {
+    assert.deepEqual([...mine.data], [...theirs.data]);
+    // AccountRole: bit 0 is writable, bit 1 is signer
+    assert.deepEqual(mine.keys.map((k: any) => [k.pubkey.toBase58(), k.isWritable, k.isSigner]), theirs.accounts.map((a: any) => [a.address, !!(a.role & 1), !!(a.role & 2)]));
+  };
+  same(tug.enterIx(me, key, 1, 12_345n), onchain.enterIx(s, config, m, vault, p, ata, 1, 12_345));
+  same(tug.claimIx(me, key), onchain.claimIx(s, m, vault, p, ata));
+  same(tug.refundIx(me, key), onchain.refundIx(s, m, vault, p, ata));
+});
+
+test('accounts and events decode', () => {
+  const k = Keypair.generate().publicKey.toBase58(), m = tug.decodeMarket(k, onchain.marketData({ id: 9, lockTs: 100, endTs: 200, ids: IDS, paramsHash: '0x' + 'ab'.repeat(32), bump: 1 }));
+  assert.deepEqual([m.id, m.state, m.lockTs, m.endTs, m.openTs, m.closeTs, m.poolA, m.rA], ['9', 0, 100, 200, 0, 0, '0', '0']); assert.deepEqual([...m.a.ids, ...m.b.ids], IDS);
+  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.S1_ATTESTOR], bump: 3 }));
+  assert.deepEqual(c, { feeBps: 200, minStake: '1', maxStake: '1000000000', toleranceS: 900, paused: false });
+  assert.throws(() => tug.decodeMarket(k, new Uint8Array(1800)), /not a market/); assert.throws(() => tug.decodeMarket(k, Uint8Array.from(tug.DISC['account:Market'])), /too short/);
+  const ts = Buffer.alloc(8); ts.writeBigInt64LE(77n);
+  const ev = Buffer.concat([Buffer.from(tug.DISC['event:SnapshotAccepted']), new PublicKey(k).toBuffer(), Buffer.from([1]), ts, Buffer.alloc(20, 0xab), Buffer.alloc(32)]);
+  const logs = ['Program log: hi', 'Program data: ' + ev.toString('base64')];
+  assert.deepEqual(tug.snapshotEvent(logs, k, 1), { ts: 77, attestor: '0x' + 'ab'.repeat(20) }); assert.equal(tug.snapshotEvent(logs, k, 0), undefined);
+});
+
+test('a market moves through its phases', () => {
+  const at = (o: Partial<tug.Market>, now: number) => phase(market(o), now, 900), opened = { openTs: 1090 };
+  for (const [o, now, want] of [[{}, 999, 'open'], [{}, 1000, 'locked'], [opened, 1100, 'live'], [opened, 22599, 'live'], [opened, 22600, 'ended'], [{ ...opened, closeTs: 22690 }, 23500, 'ended'], [{ ...opened, closeTs: 22690 }, 23501, 'settling'],
+    [{ state: 1, winner: 0 }, 1, 'settled'], [{ state: 2 }, 1, 'voided'], [{ state: 3, winner: 1 }, 1, 'settled'], [{ state: 3 }, 1, 'voided']] as const) assert.equal(at(o as any, now), want);
+});
+
+test('returns use recorded results once final, and estimates before', () => {
+  const prices = Object.fromEntries(IDS.map((id, i) => [id, i < 10 ? 2.2 : 1.8])), openPrices = Array(20).fill('2' + E18);
+  const r = returns(market({ openTs: 1, openPrices }), prices);
+  assert.ok(Math.abs(r.a! - 0.1) < 1e-9 && Math.abs(r.b! + 0.1) < 1e-9 && !r.final);
+  assert.deepEqual(returns(market({ openTs: 1, closeTs: 2, rA: '50000000000000000', rB: '-20000000000000000' }), {}), { a: 0.05, b: -0.02, final: true });
+  assert.deepEqual(returns(market(), prices), { final: false });
+  assert.equal(liveReturn(side(IDS.slice(0, 10)), openPrices, { ...prices, [IDS[3]]: undefined }), undefined);
+});
+
+test('payouts match the program', () => {
+  assert.equal(payoutPerUsdc(market(), 0, 200), 1.96); assert.equal(payoutPerUsdc(market({ poolB: '0' }), 0, 200), undefined);
+  const won = market({ state: 1, winner: 0, poolA: '100000000', poolB: '50000000', feePaid: '3000000' });
+  assert.deepEqual(collectable(won, pos({ amount: '100000000' })), { kind: 'claim', amount: 147_000_000n });
+  assert.deepEqual(collectable(won, pos({ amount: '33333333' })), { kind: 'claim', amount: 48_999_999n }); // rounds down
+  assert.equal(collectable(won, pos({ side: 1 })), undefined); assert.equal(collectable(won, pos({ claimed: true })), undefined); assert.equal(collectable(market(), pos()), undefined);
+  assert.deepEqual(collectable(market({ state: 2 }), pos({ side: 1 })), { kind: 'refund', amount: 5_000_000n });
+});
+
+test('amounts are read strictly', () => {
+  for (const [s, v] of [['5', 5_000_000n], ['2.50', 2_500_000n], ['0.000001', 1n], [' 7. ', 7_000_000n]] as const) assert.equal(parseUsdc(s), v);
+  for (const s of ['', '-1', '1e3', '1,000', '.5', '0.0000001', 'abc', '1.2.3', '1234567890']) assert.equal(parseUsdc(s), undefined, s);
+  assert.equal(stakeProblem('5', config, 5_000_000n, 0n), undefined);
+  assert.match(stakeProblem('0.99', config, undefined, 0n)!, /smallest/); assert.match(stakeProblem('6', config, 99_000_000n, 5_000_000n)!, /most/); assert.match(stakeProblem('6', config, 5_000_000n, 0n)!, /You have 5\.00/); assert.match(stakeProblem('x', config, 0n, 0n)!, /Enter an amount/);
+});
+
+test('the home page picks the right markets', () => {
+  const ms = [market({ id: 'next', lockTs: 5000 }), market({ id: 'live', lockTs: 1000 }), market({ id: 'old', lockTs: 500, state: 1 }), market({ id: 'older', lockTs: 100, state: 2 })], r = arrange(ms, 2000);
+  assert.deepEqual([r.open?.id, r.live?.id, r.past.map(m => m.id)], ['next', 'live', ['old', 'older']]);
+});
+
+test('small helpers', () => {
+  assert.deepEqual([countdown(59), countdown(3599), countdown(3600), countdown(-5)], ['0m 59s', '59m 59s', '1h 00m', '0m 00s']); assert.deepEqual([percent(0.01234), percent(-0.5)], ['+1.23%', '−50.00%']);
+  const k = Keypair.generate().publicKey; assert.equal(bs58(k.toBytes()), k.toBase58()); assert.equal(bs58(new Uint8Array([0, 0, 1])), '112');
+  assert.equal(toKey('nope!'), undefined); assert.equal(toKey(null), undefined); assert.ok(toKey(k.toBase58())!.equals(k));
+});

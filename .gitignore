@@ -6,3 +6,6 @@ target/
 .anchor/
 test-ledger/
 keeper/state/
+.next/
+next-env.d.ts
+*.tsbuildinfo

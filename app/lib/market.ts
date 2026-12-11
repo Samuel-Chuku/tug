@@ -1,0 +1,85 @@
+/** What a market means to a person: its phase, live returns, payouts and amounts. Pure functions. */
+import type { Config, Market, Position, Side } from './tug.ts';
+
+export type Phase = 'open' | 'locked' | 'live' | 'ended' | 'settling' | 'settled' | 'voided';
+
+/** How far along a market is at `now` (seconds). */
+export function phase(m: Market, now: number, toleranceS: number): Phase {
+  if (m.state === 1 || (m.state === 3 && m.winner !== 255)) return 'settled';
+  if (m.state !== 0) return 'voided';
+  if (now < m.lockTs) return 'open';
+  if (!m.openTs) return 'locked';
+  if (now < m.endTs) return 'live';
+  return m.closeTs && now > m.endTs + toleranceS ? 'settling' : 'ended';
+}
+
+export const PHASE_TEXT: Record<Phase, string> = {
+  open: 'Open for bets', locked: 'Bets closed. Waiting for the starting prices', live: 'Live', ended: 'Ended. Waiting for the final prices',
+  settling: 'Ready to settle', settled: 'Settled', voided: 'Voided. Everyone gets a refund',
+};
+
+/** A basket's return so far, or undefined if any price is missing. Display only: the program does the real maths. */
+export function liveReturn(side: Side, openPrices: string[], prices: Record<string, number | undefined>): number | undefined {
+  let sum = 0;
+  for (let i = 0; i < side.ids.length; i++) {
+    const now = prices[side.ids[i]], open = Number(openPrices[i]) / 1e18;
+    if (!now || !(open > 0)) return undefined;
+    sum += (side.weights[i] / 10_000) * (now / open);
+  }
+  return sum - 1;
+}
+
+/** Both returns: recorded ones once the end prices are in, estimates from display prices before that. */
+export function returns(m: Market, prices: Record<string, number | undefined>): { a?: number; b?: number; final: boolean } {
+  if (m.closeTs) return { a: Number(m.rA) / 1e18, b: Number(m.rB) / 1e18, final: true };
+  if (!m.openTs || !Number(m.openPrices[0])) return { final: false };
+  return { a: liveReturn(m.a, m.openPrices.slice(0, 10), prices), b: liveReturn(m.b, m.openPrices.slice(10), prices), final: false };
+}
+
+/** What 1 USDC already on this side pays if it wins now. Undefined while a side is empty, since that market would refund. */
+export function payoutPerUsdc(m: Market, side: 0 | 1, feeBps: number): number | undefined {
+  const a = BigInt(m.poolA), b = BigInt(m.poolB);
+  if (!a || !b) return undefined;
+  const fee = ((a + b) * BigInt(feeBps)) / 10_000n;
+  return Number(a + b - fee) / Number(side === 0 ? a : b);
+}
+
+/** What a position can collect now, in base units. Mirrors the program. */
+export function collectable(m: Market, p: Position): { kind: 'claim' | 'refund'; amount: bigint } | undefined {
+  if (p.claimed || BigInt(p.amount) === 0n) return undefined;
+  if (m.state === 2) return { kind: 'refund', amount: BigInt(p.amount) };
+  if (m.state !== 1 || p.side !== m.winner) return undefined;
+  const a = BigInt(m.poolA), b = BigInt(m.poolB);
+  return { kind: 'claim', amount: (BigInt(p.amount) * (a + b - BigInt(m.feePaid))) / (m.winner === 0 ? a : b) };
+}
+
+/** "12.5" to 12500000n. Undefined for anything that isn't a plain amount with at most 6 decimals. */
+export function parseUsdc(s: string): bigint | undefined {
+  const m = s.trim().match(/^(\d{1,9})(?:\.(\d{0,6}))?$/);
+  return m ? BigInt(m[1]) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0')) : undefined;
+}
+
+/** Why this stake isn't allowed, or undefined if it is. */
+export function stakeProblem(text: string, c: Config, balance: bigint | undefined, already: bigint): string | undefined {
+  const n = parseUsdc(text);
+  if (n === undefined) return 'Enter an amount in USDC, such as 5 or 2.50.';
+  if (n < BigInt(c.minStake)) return `The smallest bet is ${usdc(c.minStake)} USDC.`;
+  if (n + already > BigInt(c.maxStake)) return `The most you can have on one market is ${usdc(c.maxStake)} USDC.`;
+  if (balance !== undefined && n > balance) return `You have ${usdc(balance)} devnet USDC.`;
+  return undefined;
+}
+
+export const usdc = (n: bigint | string): string => (Number(n) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const percent = (r: number): string => `${r >= 0 ? '+' : '−'}${(Math.abs(r) * 100).toFixed(2)}%`;
+export function countdown(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds)), two = (n: number) => String(n).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}h ${two(Math.floor(s / 60) % 60)}m` : `${Math.floor(s / 60)}m ${two(s % 60)}s`;
+}
+
+/** The markets to show first: the one taking bets, then the one running, then everything else, newest first. */
+export function arrange(ms: Market[], now: number): { open?: Market; live?: Market; past: Market[] } {
+  const going = ms.filter(m => m.state === 0);
+  const open = going.filter(m => now < m.lockTs).sort((a, b) => a.lockTs - b.lockTs)[0];
+  const live = going.filter(m => now >= m.lockTs).sort((a, b) => a.lockTs - b.lockTs).at(-1);
+  return { open, live, past: ms.filter(m => m !== open && m !== live && now >= m.lockTs).sort((a, b) => b.lockTs - a.lockTs) };
+}

@@ -10,6 +10,8 @@ export const env = {
   reclaimToken: () => need('RECLAIM_ORG_TOKEN'),
   rpcUrl: () => need('SOLANA_RPC_URL'),
   keeperKeypair: () => need('KEEPER_KEYPAIR_PATH').replace(/^~/, process.env.HOME ?? '~'),
+  /** The second wallet for starter bets. Unset means no starter bets. */
+  seedKeypair: () => process.env.SEED_KEYPAIR_PATH?.replace(/^~/, process.env.HOME ?? '~') || undefined,
   discord: () => process.env.DISCORD_WEBHOOK_URL || undefined,
   /** UTC hours at which markets lock. `0,6,12,18` until submission, `12` from 16 Dec, empty for none. */
   lockHours: () => parseLockHours(process.env.MARKET_LOCK_HOURS_UTC ?? '0,6,12,18'),

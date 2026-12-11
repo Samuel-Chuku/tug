@@ -16,10 +16,12 @@ export type Step = { do: 'snapshot'; kind: Kind } | { do: 'settle' } | { do: 'vo
 /** What this market needs right now. Depends only on chain state and the time. */
 export function nextStep(m: Market, now: number, c: Pick<Config, 'toleranceS' | 'voidGraceS'>): Step {
   if (m.state !== STATE.open) return { do: 'wait' };
+  // With an empty side it can only refund, so don't spend quota proving its prices.
+  const oneSided = now >= m.lockTs && (m.poolA === 0n || m.poolB === 0n);
   if (m.openTs && m.closeTs) return now > m.endTs + c.toleranceS + 5 ? { do: 'settle' } : { do: 'wait' };
   const inWindow = (t: number) => now >= t + START_DELAY && now <= t + c.toleranceS - STOP_BEFORE_END;
-  if (!m.openTs && inWindow(m.lockTs)) return { do: 'snapshot', kind: OPEN };
-  if (m.openTs && !m.closeTs && inWindow(m.endTs)) return { do: 'snapshot', kind: CLOSE };
+  if (!m.openTs && !oneSided && inWindow(m.lockTs)) return { do: 'snapshot', kind: OPEN };
+  if (m.openTs && !m.closeTs && !oneSided && inWindow(m.endTs)) return { do: 'snapshot', kind: CLOSE };
   const grace = c.voidGraceS + 5;
   if ((!m.openTs && now > m.lockTs + grace) || (!m.closeTs && now > m.endTs + grace)) return { do: 'void' };
   return { do: 'wait' };

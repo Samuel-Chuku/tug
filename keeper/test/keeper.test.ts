@@ -14,6 +14,7 @@ import * as tug from '../src/lib/tug.ts';
 import { ensureMarket, marketId, SIX_H, slotToCreate, type MakerDeps } from '../src/market-maker.ts';
 import { makeSnapshotter, nextStep, type SnapDeps } from '../src/snapshotter.ts';
 import { DUELS } from '../src/duels.ts';
+import { makeSeeder, type SeedDeps } from '../src/seeder.ts';
 
 const S1 = onchain.S1, IDS: string[] = S1.ids;
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -47,6 +48,8 @@ test('instructions and addresses match the on-chain tests', async () => {
   same(await tug.voidIfStaleIx(m), onchain.voidIx(config, m));
   const s = k.address, ata = await tug.ataPda(s);
   same(await tug.settleIx(market({ address: m, openSubmitter: s, closeSubmitter: s }), s), onchain.settleIx(config, m, vault, ata, ata, ata));
+  same(await tug.claimIx(k, m), onchain.claimIx(k, m, vault, await onchain.positionPda(m, s), ata));
+  same(await tug.refundIx(k, m), onchain.refundIx(k, m, vault, await onchain.positionPda(m, s), ata));
   same(await tug.enterIx(k, m, 1, 5n), onchain.enterIx(k, config, m, vault, await onchain.positionPda(m, s), ata, 1, 5));
   assert.deepEqual(tug.encodeClaim(onchain.s1Claim()), onchain.encodeClaim(onchain.s1Claim()));
   const params = { feeBps: 200, reward: 1, tolerance: 900, grace: 7200, min: 1, max: 2, short: true };
@@ -113,9 +116,10 @@ test('each market gets the right step at the right time', () => {
   const step = (o: Partial<tug.Market>, now: number) => { const s = nextStep(market(o), now, CFG); return s.do === 'snapshot' ? (s.kind ? 'close' : 'open') : s.do; };
   for (const [o, now, want] of [
     [{}, LOCK - 1, 'wait'], [{}, LOCK + 119, 'wait'], [{}, LOCK + 120, 'open'], [{}, LOCK + 840, 'open'], [{}, LOCK + 841, 'wait'], [{}, LOCK + 7200, 'wait'], [{}, LOCK + 7206, 'void'],
+    [{ poolA: 0n }, LOCK + 120, 'wait'], [{ poolB: 0n }, LOCK + 840, 'wait'], [{ poolB: 0n }, LOCK + 7206, 'void'], [{ ...opened, poolB: 0n }, E + 120, 'wait'], [{ ...both, poolB: 0n }, E + 906, 'settle'],
     [opened, LOCK + 200, 'wait'], [opened, E + 119, 'wait'], [opened, E + 120, 'close'], [opened, E + 841, 'wait'], [opened, LOCK + 7206, 'wait'], [opened, E + 7206, 'void'],
     [both, E + 900, 'wait'], [both, E + 905, 'wait'], [both, E + 906, 'settle'], [both, E + 99_999, 'settle'], [{ ...both, state: 1 }, E + 99_999, 'wait'], [{ state: 2 }, LOCK + 99_999, 'wait'],
-  ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${JSON.stringify(o)} at lock+${now - LOCK}`);
+  ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${Object.entries(o).join(" ")} at lock+${now - LOCK}`);
 });
 
 function rig(over: Partial<SnapDeps> = {}) {
@@ -168,6 +172,50 @@ test('a proof for other coins, another time or another attestor is refused local
   await assert.rejects(checkProof(p, [...IDS.slice(1), 'pepe'], w, known), /different request/);
   await assert.rejects(checkProof(p, IDS, { from: ts + 1, to: ts + 901 }, known), /timestamp is -1 s/);
   await assert.rejects(checkProof(p, IDS, w, ['0x' + '1'.repeat(40)]), /attestor/);
+});
+
+// ---- starter bets
+
+function seedRig(over: Partial<SeedDeps> = {}) {
+  const bets: string[] = [], got: string[] = [], alerts: string[] = [], clock = { t: LOCK - 3600 }, held = new Map<string, tug.Position>();
+  const wallets = [{ address: 'W1' }, { address: 'W2' }] as any;
+  const d: SeedDeps = {
+    now: () => clock.t, wallets, amount: 5n, alert: async t => { alerts.push(t); }, balance: async () => 5n, finished: async () => [],
+    position: async (m, w) => held.get(`${m.id}-${w.address}`),
+    bet: async (m, w, side, amount) => { bets.push(`${w.address}:${side}`); held.set(`${m.id}-${w.address}`, { side, amount, claimed: false }); return 'tx'; },
+    collect: async (m, w, kind) => { got.push(`${m.id}:${w.address}:${kind}`); held.get(`${m.id}-${w.address}`)!.claimed = true; return 'tx'; }, ...over,
+  };
+  return { s: makeSeeder(d), bets, got, alerts, clock, held };
+}
+
+test('each market gets one starter bet per side, once, alternating wallets', async () => {
+  const r = seedRig();
+  for (let i = 0; i < 3; i++) await r.s.seed(market({ id: 10n }));
+  assert.deepEqual(r.bets, ['W1:0', 'W2:1']);
+  await r.s.seed(market({ id: 11n })); assert.deepEqual(r.bets.slice(2), ['W1:1', 'W2:0']);
+});
+
+test('no starter bet is placed near lock, on a finished market, or when one wallet cannot pay', async () => {
+  const late = seedRig(); late.clock.t = LOCK - 59; await late.s.seed(market()); assert.deepEqual(late.bets, []);
+  const done = seedRig(); await done.s.seed(market({ state: 1 })); assert.deepEqual(done.bets, []);
+  const poor = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 4n : 5n) });
+  for (let i = 0; i < 10; i++) { await poor.s.seed(market()); poor.clock.t += 61; }
+  assert.deepEqual(poor.bets, []); assert.equal(poor.alerts.length, 1); assert.match(poor.alerts[0], /W2/);
+});
+
+test('a half-placed starter bet is completed on the next try', async () => {
+  let fail = true; const r = seedRig();
+  const r2 = seedRig({ bet: async (m, w, side) => { if ((w.address as string) === 'W2' && fail) { fail = false; throw new Error('rpc'); } r.bets.push(`${w.address}:${side}`); r2.held.set(`${m.id}-${w.address}`, { side, amount: 5n, claimed: false }); return 'tx'; } });
+  await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);
+  await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);  // waits a minute
+  r2.clock.t += 61; await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0', 'W2:1']);
+});
+
+test('winnings and refunds are collected once, and losing bets are left alone', async () => {
+  const won = market({ id: 20n, state: 1, winner: 1 }), voided = market({ id: 21n, state: 2 }), r = seedRig({ finished: async () => [won, voided] });
+  for (const id of ['20', '21']) { r.held.set(`${id}-W1`, { side: 0, amount: 5n, claimed: false }); r.held.set(`${id}-W2`, { side: 1, amount: 5n, claimed: false }); }
+  for (let i = 0; i < 4; i++) { await r.s.collect(); r.clock.t += 301; }
+  assert.deepEqual(r.got.sort(), ['20:W2:claim', '21:W1:refund', '21:W2:refund']);
 });
 
 // ---- budget and secrets

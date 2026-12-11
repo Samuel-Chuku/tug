@@ -136,3 +136,19 @@ export const voidIfStaleIx = async (market: Address): Promise<Instruction> =>
   ix('void_if_stale', [acc(await configPda(), R), acc(market, W)]);
 export const enterIx = async (owner: KeyPairSigner, market: Address, side: 0 | 1, amount: bigint): Promise<Instruction> =>
   ix('enter', [sign(owner), acc(await configPda(), R), acc(market, W), acc(await vaultPda(market), W), acc(await positionPda(market, owner.address), W), acc(await ataPda(owner.address), W), acc(TOKEN, R), acc(SYSTEM, R)], Buffer.from([side]), u64(amount));
+const payoutIx = (name: 'claim' | 'refund') => async (owner: KeyPairSigner, market: Address): Promise<Instruction> =>
+  ix(name, [sign(owner, RS), acc(market, W), acc(await vaultPda(market), W), acc(await positionPda(market, owner.address), W), acc(await ataPda(owner.address), W), acc(TOKEN, R)]);
+export const claimIx = payoutIx('claim');
+export const refundIx = payoutIx('refund');
+
+export type Position = { side: number; amount: bigint; claimed: boolean };
+export function decodePosition(data: Uint8Array): Position {
+  const d = Buffer.from(data);
+  return { side: d[40], amount: d.readBigUInt64LE(41), claimed: d[49] === 1 };
+}
+/** What a position can collect from its market right now. */
+export function due(m: Pick<Market, 'state' | 'winner'>, p: Position | undefined): 'claim' | 'refund' | undefined {
+  if (!p || p.claimed || p.amount === 0n) return undefined;
+  if (m.state === STATE.voided) return 'refund';
+  return m.state === STATE.settled && m.winner === p.side ? 'claim' : undefined;
+}

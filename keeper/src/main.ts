@@ -1,15 +1,25 @@
 /** The keeper. One loop: every 20 s, look at the chain and do whatever each market needs. */
-import { loadKeypair, openMarkets } from './lib/chain.ts';
+import { getPosition, loadKeypair, marketsIn, openMarkets, send, usdcBalance } from './lib/chain.ts';
 import { env } from './lib/env.ts';
 import { alert, errorText, log, sleep } from './lib/log.ts';
 import { getConfig, makerDeps, now, snapDeps } from './keeper.ts';
 import { ensureMarket, slotToCreate } from './market-maker.ts';
+import { makeSeeder } from './seeder.ts';
 import { makeSnapshotter } from './snapshotter.ts';
+import { claimIx, createAtaIx, enterIx, refundIx, STATE } from './lib/tug.ts';
 
 const keeper = await loadKeypair(env.keeperKeypair());
 let config = await getConfig();
 if (config.keeper !== keeper.address) throw new Error('KEEPER_KEYPAIR_PATH is not the keeper in the program config');
 const advance = makeSnapshotter(snapDeps(keeper, () => config.attestors, () => config.treasury));
+const seedPath = env.seedKeypair();
+const seeder = seedPath ? makeSeeder({
+  now, alert, wallets: [keeper, await loadKeypair(seedPath)], amount: 5_000_000n,
+  position: (m, w) => getPosition(m.address, w.address), balance: w => usdcBalance(w.address),
+  bet: async (m, w, side, amount) => send(w, [await enterIx(w, m.address, side, amount)]),
+  collect: async (m, w, kind) => send(w, [await createAtaIx(w, w.address), await (kind === 'claim' ? claimIx : refundIx)(w, m.address)]),
+  finished: async () => [...(await marketsIn(STATE.settled)), ...(await marketsIn(STATE.voided))],
+}) : undefined;
 const maker = makerDeps(keeper), lockHours = env.lockHours();
 let makerNext = 0, makerFails = 0, beat = 0, failures = 0;
 
@@ -29,10 +39,14 @@ async function tick(): Promise<void> {
       await alert(`Couldn't create the market for ${new Date(lock * 1000).toISOString().slice(0, 16)}Z (${errorText(e)}).`);
     }
   }
+  if (seeder) {
+    for (const m of markets) await seeder.seed(m);
+    await seeder.collect();
+  }
   if (now() - beat >= 600) { beat = now(); log('heartbeat', { openMarkets: markets.length }); }
 }
 
-log('start', { keeper: keeper.address, lockHours });
+log('start', { keeper: keeper.address, lockHours, starterBets: !!seeder });
 let running = true;
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { running = false; });
 do {

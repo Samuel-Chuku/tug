@@ -1,20 +1,21 @@
 /** What a market means to a person: its phase, live returns, payouts and amounts. Pure functions. */
 import type { Config, Market, Position, Side } from './tug.ts';
 
-export type Phase = 'open' | 'locked' | 'live' | 'ended' | 'settling' | 'settled' | 'voided';
+export type Phase = 'open' | 'refunding' | 'locked' | 'live' | 'ended' | 'settling' | 'settled' | 'voided';
 
 /** How far along a market is at `now` (seconds). */
 export function phase(m: Market, now: number, toleranceS: number): Phase {
   if (m.state === 1 || (m.state === 3 && m.winner !== 255)) return 'settled';
   if (m.state !== 0) return 'voided';
   if (now < m.lockTs) return 'open';
+  if (m.poolA === '0' || m.poolB === '0') return 'refunding';
   if (!m.openTs) return 'locked';
   if (now < m.endTs) return 'live';
   return m.closeTs && now > m.endTs + toleranceS ? 'settling' : 'ended';
 }
 
 export const PHASE_TEXT: Record<Phase, string> = {
-  open: 'Open for bets', locked: 'Bets closed. Waiting for the starting prices', live: 'Live', ended: 'Ended. Waiting for the final prices',
+  open: 'Open for bets', refunding: 'One side had no bets. Everyone will get a refund', locked: 'Bets closed. Waiting for the starting prices', live: 'Live', ended: 'Ended. Waiting for the final prices',
   settling: 'Ready to settle', settled: 'Settled', voided: 'Voided. Everyone gets a refund',
 };
 

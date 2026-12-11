@@ -4,7 +4,7 @@ import bs58 from './base58.ts';
 import { appendTransactionMessageInstructions, createKeyPairSignerFromBytes, createTransactionMessage, getBase64EncodedWireTransaction, getSignatureFromTransaction, pipe, setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash, signTransactionMessageWithSigners, type Address, type Blockhash, type Instruction, type KeyPairSigner } from '@solana/kit';
 import { env } from './env.ts';
 import { log, sleep } from './log.ts';
-import { computeLimitIx, computePriceIx, configPda, decodeConfig, decodeMarket, marketPda, MARKET_DISC, PROGRAM, STATE, type Market } from './tug.ts';
+import { ataPda, computeLimitIx, computePriceIx, configPda, decodeConfig, decodeMarket, decodePosition, marketPda, MARKET_DISC, positionPda, PROGRAM, STATE, type Market, type Position } from './tug.ts';
 
 const PUBLIC_RPC = 'https://api.devnet.solana.com';
 
@@ -91,9 +91,22 @@ export async function getMarket(id: number | bigint): Promise<Market | undefined
   return d && decodeMarket(a, d);
 }
 
+export async function getPosition(market: Address, owner: Address): Promise<Position | undefined> {
+  const d = await account(await positionPda(market, owner));
+  return d && decodePosition(d);
+}
+
+/** Devnet USDC in base units. */
+export async function usdcBalance(owner: Address): Promise<bigint> {
+  const d = await account(await ataPda(owner));
+  return d ? d.readBigUInt64LE(64) : 0n;
+}
+
 /** Every market that hasn't settled or voided yet. */
-export async function openMarkets(): Promise<Market[]> {
-  const filter = Buffer.concat([MARKET_DISC]), state = Buffer.from([STATE.open]);
+export const openMarkets = (): Promise<Market[]> => marketsIn(STATE.open);
+
+export async function marketsIn(wanted: number): Promise<Market[]> {
+  const filter = Buffer.concat([MARKET_DISC]), state = Buffer.from([wanted]);
   const rows = await rpc('getProgramAccounts', PROGRAM, {
     encoding: 'base64', commitment: 'confirmed',
     filters: [{ memcmp: { offset: 0, bytes: bs58(filter) } }, { memcmp: { offset: 16, bytes: bs58(state) } }],

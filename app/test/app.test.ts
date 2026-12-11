@@ -49,7 +49,7 @@ test('accounts and events decode', () => {
 
 test('a market moves through its phases', () => {
   const at = (o: Partial<tug.Market>, now: number) => phase(market(o), now, 900), opened = { openTs: 1090 };
-  for (const [o, now, want] of [[{}, 999, 'open'], [{}, 1000, 'locked'], [opened, 1100, 'live'], [opened, 22599, 'live'], [opened, 22600, 'ended'], [{ ...opened, closeTs: 22690 }, 23500, 'ended'], [{ ...opened, closeTs: 22690 }, 23501, 'settling'],
+  for (const [o, now, want] of [[{}, 999, 'open'], [{ poolB: '0' }, 999, 'open'], [{ poolB: '0' }, 1000, 'refunding'], [{}, 1000, 'locked'], [opened, 1100, 'live'], [opened, 22599, 'live'], [opened, 22600, 'ended'], [{ ...opened, closeTs: 22690 }, 23500, 'ended'], [{ ...opened, closeTs: 22690 }, 23501, 'settling'],
     [{ state: 1, winner: 0 }, 1, 'settled'], [{ state: 2 }, 1, 'voided'], [{ state: 3, winner: 1 }, 1, 'settled'], [{ state: 3 }, 1, 'voided']] as const) assert.equal(at(o as any, now), want);
 });
 

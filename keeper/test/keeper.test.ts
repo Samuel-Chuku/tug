@@ -55,6 +55,7 @@ test('instructions and addresses match the on-chain tests', async () => {
   const params = { feeBps: 200, reward: 1, tolerance: 900, grace: 7200, min: 1, max: 2, short: true };
   const mine = await tug.initConfigIx(k, { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params });
   same(mine, onchain.initConfigIx(k, config, tug.USDC, await onchain.programDataPda(), { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params }));
+  same(await tug.setParamsIx(k, params), onchain.setParamsIx(k, config, params));
 });
 
 test('accounts decode correctly', async () => {
@@ -64,6 +65,7 @@ test('accounts decode correctly', async () => {
   assert.deepEqual([...m.a.ids, ...m.b.ids], IDS); assert.deepEqual(m.b.weights, Array(10).fill(1000));
   const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.S1_ATTESTOR], bump: 3 }));
   assert.deepEqual([c.keeper, c.attestors, c.toleranceS, c.voidGraceS, c.paused], [k, [onchain.S1_ATTESTOR], 900, 7200, false]);
+  assert.deepEqual(c.params, { feeBps: 200, reward: 250_000, tolerance: 900, grace: 7200, min: 1, max: 1e9, short: true });
 });
 
 // ---- baskets and schedule

@@ -10,6 +10,7 @@
     "dry-run": "node --env-file=../.env.local src/dry-run.ts",
     "create-short": "node --env-file=../.env.local src/create-short.ts",
     "enter": "node --env-file=../.env.local src/enter.ts",
+    "set-short": "node --env-file=../.env.local src/set-short.ts",
     "init-config": "node --env-file=../.env.local src/init-config.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"

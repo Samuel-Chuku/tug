@@ -81,7 +81,8 @@ export function decodeConfig(data: Uint8Array) {
   let o = 137;
   const attestors = Array.from({ length: d[136] }, (_, i) => '0x' + d.subarray(o + i * 20, o + (i + 1) * 20).toString('hex'));
   o += 160 + 2 + 8;
-  return { admin: key(8), keeper: key(40), treasury: key(72), usdcMint: key(104), attestors, toleranceS: d.readUInt32LE(o), voidGraceS: d.readUInt32LE(o + 4), paused: d[o + 25] === 1 };
+  const params: Params = { feeBps: d.readUInt16LE(297), reward: Number(d.readBigUInt64LE(299)), tolerance: d.readUInt32LE(o), grace: d.readUInt32LE(o + 4), min: Number(d.readBigUInt64LE(o + 8)), max: Number(d.readBigUInt64LE(o + 16)), short: d[o + 24] === 1 };
+  return { admin: key(8), keeper: key(40), treasury: key(72), usdcMint: key(104), attestors, toleranceS: params.tolerance, voidGraceS: params.grace, paused: d[o + 25] === 1, params };
 }
 
 // ---- claims
@@ -109,11 +110,12 @@ export const createAtaIx = async (payer: KeyPairSigner, owner: Address): Promise
 });
 
 export type Params = { feeBps: number; reward: number; tolerance: number; grace: number; min: number; max: number; short: boolean };
+const paramBytes = (p: Params) => Buffer.concat([u16(p.feeBps), u64(p.reward), u32(p.tolerance), u32(p.grace), u64(p.min), u64(p.max), Buffer.from([p.short ? 1 : 0])]);
+export const setParamsIx = async (admin: KeyPairSigner, p: Params): Promise<Instruction> => ix('set_params', [sign(admin, RS), acc(await configPda(), W)], paramBytes(p));
 export async function initConfigIx(admin: KeyPairSigner, a: { keeper: Address; treasury: Address; attestors: string[]; params: Params }): Promise<Instruction> {
-  const programData = await pda([pk(PROGRAM)], LOADER), p = a.params;
+  const programData = await pda([pk(PROGRAM)], LOADER);
   return ix('initialize_config', [sign(admin), acc(await configPda(), W), acc(USDC, R), acc(PROGRAM, R), acc(programData, R), acc(SYSTEM, R)],
-    pk(a.keeper), pk(a.treasury), u32(a.attestors.length), ...a.attestors.map(hex),
-    u16(p.feeBps), u64(p.reward), u32(p.tolerance), u32(p.grace), u64(p.min), u64(p.max), Buffer.from([p.short ? 1 : 0]));
+    pk(a.keeper), pk(a.treasury), u32(a.attestors.length), ...a.attestors.map(hex), paramBytes(a.params));
 }
 
 export async function createMarketIx(keeper: KeyPairSigner, m: { id: number; a: Side; b: Side; lockTs: number; endTs: number }): Promise<Instruction> {

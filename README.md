@@ -13,6 +13,8 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financ
 | | |
 |---|---|
 | Program (devnet) | [`EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S`](https://solscan.io/account/EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S?cluster=devnet) |
+| Program source | commit [`f57b6e7`](programs/tug/src), the last change to the program. The deployed bytes match a build of it (SHA-256 `7e404833…1add56`). |
+| IDL | [`idl/tug.json`](idl/tug.json), also published on-chain (SHA-256 `8f9a20b1…0220b`) |
 | License | AGPL-3.0 |
 | Started | 9 December 2026 |
 
@@ -79,6 +81,8 @@ Market [#202612114](https://solscan.io/account/71oejXosTykhaUKDAS7NCeKidfnzoHxCW
 | Settled: Real World Assets won | [4rRLjb8W…](https://solscan.io/tx/4rRLjb8WpRG7dRguUw1mbLLG72h5g2ip7ypWDMzgrsZJSeW7x9gAi7SwLJXcenThqCBkJMmoiHjiw23icRmHse16?cluster=devnet) |
 | Winnings claimed | [24F4hFzx…](https://solscan.io/tx/24F4hFzx1M3dDKPhqUxnD3Gk4xuRY79KHbL67uKQRNQzeg81FdCmhfjnmknQmjuLAtcQs5KCmcvBdJTRFUx7AQuT?cluster=devnet) |
 
+<!-- Settled 6-hour markets go here, starting with #202612113 (AI Agents vs Gaming). -->
+
 ## Check a market yourself
 
 Open any market in the app and press **Verify this market**. Your browser reads the proofs from Solana directly. Or use the command line, which needs no keys:
@@ -125,6 +129,7 @@ They cover every rule in the program, including a run of 200 random markets that
 2. Build the program as above, then deploy it to devnet with `solana program deploy`.
 3. Fill in the rest of `.env.local`. You need a [Reclaim Builder](https://build.reclaimprotocol.org) organization token and a funded keeper keypair.
 4. From `keeper/`, run `npm run init-config -- <path to your deployer keypair>` once, then `npm start`.
+5. The config starts with 1-hour test markets allowed. Turn them off with `npm run set-short -- <path to your deployer keypair> off`. It changes nothing else.
 
 ## What you're trusting
 

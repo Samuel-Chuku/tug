@@ -23,4 +23,4 @@ export const DUELS: Duel[] = [
 ];
 
 /** Coins in these CoinGecko categories never enter a basket: they track something else's price. */
-export const DENYLIST = ['stablecoins', 'wrapped-tokens', 'bridged-tokens', 'liquid-staking-tokens', 'liquid-restaking-tokens', 'tokenized-products', 'lp-tokens', 'rebase-tokens', 'synthetic'];
+export const DENYLIST = ['stablecoins', 'wrapped-tokens', 'bridged-tokens', 'liquid-staking-tokens', 'liquid-restaking-tokens', 'tokenized-products', 'lp-tokens', 'rebase-tokens', 'synthetic', 'yield-bearing-stablecoins', 'tokenized-gold', 'tokenized-stock'];

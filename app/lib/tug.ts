@@ -13,6 +13,9 @@ export const DISC = {
   'global:enter': [139, 49, 209, 114, 88, 91, 77, 134],
   'global:claim': [62, 198, 214, 193, 213, 159, 108, 210],
   'global:refund': [2, 96, 183, 251, 63, 208, 46, 46],
+  'global:init_buffer': [123, 211, 233, 210, 166, 139, 218, 60],
+  'global:write_buffer': [164, 194, 69, 154, 75, 169, 228, 85],
+  'global:submit_snapshot': [38, 160, 21, 51, 100, 75, 87, 198],
   'event:SnapshotAccepted': [151, 157, 38, 11, 187, 3, 245, 211],
 };
 
@@ -30,11 +33,11 @@ export const ataPda = (owner: PublicKey) => find([owner.toBytes(), TOKEN.toBytes
 
 export type Side = { label: string; ids: string[]; weights: number[] };
 export type Market = {
-  id: string; address: string; state: 0 | 1 | 2 | 3; lockTs: number; endTs: number; a: Side; b: Side;
+  id: string; address: string; state: 0 | 1 | 2 | 3; lockTs: number; endTs: number; a: Side; b: Side; paramsHash: string;
   openTs: number; openPrices: string[]; openSubmitter: string; closeTs: number; closeSubmitter: string;
   poolA: string; poolB: string; feePaid: string; winner: number; rA: string; rB: string;
 };
-export type Config = { feeBps: number; minStake: string; maxStake: string; toleranceS: number; paused: boolean };
+export type Config = { feeBps: number; minStake: string; maxStake: string; toleranceS: number; paused: boolean; attestors: string[] };
 export type Position = { marketId: string; side: 0 | 1; amount: string; claimed: boolean };
 
 function reader(d: Uint8Array) {
@@ -63,24 +66,25 @@ export function decodeMarket(address: string, data: Uint8Array): Market {
     return { label, ids: raw.map((b, i) => text(b.subarray(0, lens[i]))), weights: times(10, () => r.u16()) };
   };
   const id = String(r.u64()), state = r.u8() as Market['state'], lockTs = r.i64(), endTs = r.i64(), a = side(), b = side();
-  r.skip(32);
+  const paramsHash = Buffer.from(r.bytes(32)).toString('hex');
   const openTs = r.i64(), openPrices = times(20, () => String(r.u128())), openSubmitter = r.key(), closeTs = r.i64(), closeSubmitter = r.key();
   return {
-    id, address, state, lockTs, endTs, a, b, openTs, openPrices, openSubmitter, closeTs, closeSubmitter,
+    id, address, state, lockTs, endTs, a, b, paramsHash, openTs, openPrices, openSubmitter, closeTs, closeSubmitter,
     poolA: String(r.u64()), poolB: String(r.u64()), feePaid: String(r.u64()), winner: r.u8(), rA: String(r.i128()), rB: String(r.i128()),
   };
 }
 
 export function decodeConfig(data: Uint8Array): Config {
   const r = reader(data);
-  r.skip(8 + 32 * 4 + 1 + 160);
+  r.skip(8 + 32 * 4);
+  const count = r.u8(), list = times(8, () => '0x' + Buffer.from(r.bytes(20)).toString('hex'));
   const feeBps = r.u16();
   r.skip(8);
   const toleranceS = r.u32();
   r.skip(4);
   const minStake = String(r.u64()), maxStake = String(r.u64());
   r.skip(1);
-  return { feeBps, minStake, maxStake, toleranceS, paused: r.u8() === 1 };
+  return { feeBps, minStake, maxStake, toleranceS, paused: r.u8() === 1, attestors: list.slice(0, count) };
 }
 
 export function decodePosition(marketId: string, data: Uint8Array): Position {

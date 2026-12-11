@@ -10,8 +10,13 @@ export const env = {
   reclaimToken: () => need('RECLAIM_ORG_TOKEN'),
   rpcUrl: () => need('SOLANA_RPC_URL'),
   keeperKeypair: () => need('KEEPER_KEYPAIR_PATH').replace(/^~/, process.env.HOME ?? '~'),
-  /** The second wallet for starter bets. Unset means no starter bets. */
-  seedKeypair: () => process.env.SEED_KEYPAIR_PATH?.replace(/^~/, process.env.HOME ?? '~') || undefined,
+  /** The two wallets that place starter bets. Never the keeper, which picks when prices are taken. Both unset means none. */
+  seedKeypairs: (): [string, string] | undefined => {
+    const [a, b] = ['SEED_KEYPAIR_PATH', 'SEED_KEYPAIR_PATH_2'].map(n => process.env[n]?.replace(/^~/, process.env.HOME ?? '~') || '');
+    if (!a && !b) return undefined;
+    if (!a || !b || a === b) throw new Error('SEED_KEYPAIR_PATH and SEED_KEYPAIR_PATH_2 must both be set, and differ');
+    return [a, b];
+  },
   discord: () => process.env.DISCORD_WEBHOOK_URL || undefined,
   /** UTC hours at which markets lock. `0,6,12,18` until submission, `12` from 16 Dec, empty for none. */
   lockHours: () => parseLockHours(process.env.MARKET_LOCK_HOURS_UTC ?? '0,6,12,18'),

@@ -2,6 +2,8 @@
 import type { Coin } from './coingecko.ts';
 
 export const SIZE = 10;
+/** A coin whose price stayed inside 2% all week is tracking something, such as a dollar or a yield. */
+const MIN_RANGE = 1.02;
 const CAP = 0.25, MIN_VOLUME = 1_000_000, ID = /^[a-z0-9-]{1,40}$/;
 
 /** Market-cap weights, each capped at 25%, as basis points that sum to exactly 10,000. */
@@ -29,9 +31,14 @@ export function weights(caps: number[]): number[] {
   return bps;
 }
 
-/** Drops denied, illiquid and unusable coins, then coins in both lists, then takes the top 10 of each. */
+export function moves(c: Coin): boolean {
+  const p = (c.sparkline_in_7d?.price ?? []).filter(x => x > 0);
+  return p.length < 24 || Math.max(...p) / Math.min(...p) >= MIN_RANGE; // too new to judge: keep it
+}
+
+/** Drops denied, illiquid, flat and unusable coins, then coins in both lists, then takes the top 10 of each. */
 export function pickBaskets(a: Coin[], b: Coin[], denied: ReadonlySet<string>): { a: Coin[]; b: Coin[] } | undefined {
-  const usable = (c: Coin) => ID.test(c.id) && !denied.has(c.id) && (c.total_volume ?? 0) >= MIN_VOLUME && (c.market_cap ?? 0) > 0 && (c.current_price ?? 0) > 0;
+  const usable = (c: Coin) => ID.test(c.id) && !denied.has(c.id) && (c.total_volume ?? 0) >= MIN_VOLUME && (c.market_cap ?? 0) > 0 && (c.current_price ?? 0) > 0 && moves(c);
   const A = a.filter(usable), B = b.filter(usable);
   const inA = new Set(A.map(c => c.id)), inB = new Set(B.map(c => c.id));
   const topA = A.filter(c => !inB.has(c.id)).slice(0, SIZE), topB = B.filter(c => !inA.has(c.id)).slice(0, SIZE);

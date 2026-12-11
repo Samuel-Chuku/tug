@@ -21,10 +21,11 @@ export async function cg<T>(path: string): Promise<T> {
   throw last;
 }
 
-export type Coin = { id: string; symbol: string; market_cap: number | null; total_volume: number | null; current_price: number | null };
+export type Coin = { id: string; symbol: string; market_cap: number | null; total_volume: number | null; current_price: number | null; sparkline_in_7d?: { price: number[] } };
 
-export const categoryCoins = (category: string, perPage = 100): Promise<Coin[]> =>
-  cg(`/coins/markets?vs_currency=usd&category=${encodeURIComponent(category)}&order=market_cap_desc&per_page=${perPage}&page=1`);
+/** `history` adds a week of hourly prices. */
+export const categoryCoins = (category: string, perPage = 100, history = true): Promise<Coin[]> =>
+  cg(`/coins/markets?vs_currency=usd&category=${encodeURIComponent(category)}&order=market_cap_desc&per_page=${perPage}&page=1&sparkline=${history}`);
 
 /** Which of these ids CoinGecko returns no price for. */
 export async function unpriced(ids: string[]): Promise<string[]> {

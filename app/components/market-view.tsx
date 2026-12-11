@@ -8,6 +8,7 @@ import type { Prices, Snapshot } from '../lib/server.ts';
 import { claimIx, createAtaIx, enterIx, refundIx, type Config, type Market, type Position } from '../lib/tug.ts';
 import { Attribution, solscan, TxStatus } from './bits.tsx';
 import { useApi, useNow, useSend, useUsdc } from './hooks.ts';
+import { Verify } from './verify.tsx';
 
 type Props = { market: Market; config: Config; position?: Position; onChange(): void; detail?: boolean };
 
@@ -115,7 +116,7 @@ function Proofs({ market: m }: { market: Market }) {
         <li>Final prices proven: {proof('close', m.closeTs)}</li>
         <li>{m.state === 0 ? 'Settles after the final prices' : m.state === 2 ? 'Voided' : 'Settled'}</li>
       </ol>
-      <p>Check it yourself: <code>npm run verify -- {m.id}</code></p>
+      <Verify market={m} />
     </section>
   );
 }

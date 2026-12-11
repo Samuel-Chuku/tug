@@ -1,4 +1,5 @@
-/** The keeper. One loop: every 20 s, look at the chain and do whatever each market needs. */
+/** The keeper. One loop: every 30 s, look at the chain and do whatever each market needs. */
+import type { KeyPairSigner } from '@solana/kit';
 import { getPosition, loadKeypair, marketsIn, openMarkets, send, usdcBalance } from './lib/chain.ts';
 import { env } from './lib/env.ts';
 import { alert, errorText, log, sleep } from './lib/log.ts';
@@ -12,9 +13,11 @@ const keeper = await loadKeypair(env.keeperKeypair());
 let config = await getConfig();
 if (config.keeper !== keeper.address) throw new Error('KEEPER_KEYPAIR_PATH is not the keeper in the program config');
 const advance = makeSnapshotter(snapDeps(keeper, () => config.attestors, () => config.treasury));
-const seedPath = env.seedKeypair();
-const seeder = seedPath ? makeSeeder({
-  now, alert, wallets: [keeper, await loadKeypair(seedPath)], amount: 5_000_000n,
+const seedPaths = env.seedKeypairs();
+const seeds = seedPaths && ([await loadKeypair(seedPaths[0]), await loadKeypair(seedPaths[1])] as [KeyPairSigner, KeyPairSigner]);
+if (seeds && new Set([keeper, ...seeds].map(w => w.address)).size !== 3) throw new Error('the keeper and both seed wallets must be different');
+const seeder = seeds ? makeSeeder({
+  now, alert, wallets: seeds, amount: 5_000_000n,
   position: (m, w) => getPosition(m.address, w.address), balance: w => usdcBalance(w.address),
   bet: async (m, w, side, amount) => send(w, [await enterIx(w, m.address, side, amount)]),
   collect: async (m, w, kind) => send(w, [await createAtaIx(w, w.address), await (kind === 'claim' ? claimIx : refundIx)(w, m.address)]),
@@ -58,7 +61,7 @@ do {
     if (++failures === 5) await alert(`The keeper has failed 5 times in a row (${errorText(e)}).`);
   }
   if (process.argv.includes('--once')) break;
-  for (let i = 0; running && i < 20; i++) await sleep(1_000);
+  for (let i = 0; running && i < 30; i++) await sleep(1_000);
 } while (running);
 log('stop');
 process.exit(0);

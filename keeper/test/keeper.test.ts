@@ -6,9 +6,9 @@ import path from 'node:path';
 import { generateKeyPairSigner, type Address } from '@solana/kit';
 // @ts-ignore: the on-chain tests' own encoders, written separately, so the two check each other
 import * as onchain from '../../tests/lib.mjs';
-import { pickBaskets, weights } from '../src/lib/basket.ts';
+import { moves, pickBaskets, weights } from '../src/lib/basket.ts';
 import { fileBudget } from '../src/lib/budget.ts';
-import { parseLockHours, redact } from '../src/lib/env.ts';
+import { env, parseLockHours, redact } from '../src/lib/env.ts';
 import { checkProof, type Proof } from '../src/lib/proof.ts';
 import * as tug from '../src/lib/tug.ts';
 import { ensureMarket, marketId, SIX_H, slotToCreate, type MakerDeps } from '../src/market-maker.ts';
@@ -88,6 +88,20 @@ test('baskets drop denied, illiquid, unpriced and shared coins, and need 10 each
   for (const d of DUELS) for (const s of [d.a, d.b]) assert.ok(s.label.length <= 24);
 });
 
+test('coins that barely move are dropped', () => {
+  const base = { id: 'x', symbol: '', market_cap: 1, total_volume: 2e6, current_price: 1 }, week = (lo: number, hi: number) => ({ ...base, sparkline_in_7d: { price: Array.from({ length: 168 }, (_, i) => (i % 2 ? lo : hi)) } });
+  assert.equal(moves(week(1, 1.004)), false); assert.equal(moves(week(1, 1.035)), true); assert.equal(moves(base), true); assert.equal(moves({ ...base, sparkline_in_7d: { price: [1, 1] } }), true);
+});
+
+test('starter bets need two wallets', () => {
+  const old = { ...process.env };
+  try {
+    delete process.env.SEED_KEYPAIR_PATH; delete process.env.SEED_KEYPAIR_PATH_2; assert.equal(env.seedKeypairs(), undefined);
+    process.env.SEED_KEYPAIR_PATH = '/a'; assert.throws(() => env.seedKeypairs()); process.env.SEED_KEYPAIR_PATH_2 = '/a'; assert.throws(() => env.seedKeypairs());
+    process.env.SEED_KEYPAIR_PATH_2 = '/b'; assert.deepEqual(env.seedKeypairs(), ['/a', '/b']);
+  } finally { process.env = old; }
+});
+
 test('market ids and lock times follow the schedule', () => {
   assert.equal(marketId(LOCK), 202612132); assert.equal(marketId(at('2026-12-14T00:00:00Z')), 202612140); assert.equal(marketId(LOCK + 7, 4), 202612134);
   const all = [0, 6, 12, 18];
@@ -158,6 +172,13 @@ test('a saved proof is reused, and a bad proof is never submitted', async () => 
   assert.deepEqual([saved.n.fetched, saved.n.submitted], [0, 1]);
   const bad = rig({ checkProof: async () => { throw new Error('proof timestamp is -3 s'); } }); await bad.advance(market(), CFG);
   assert.deepEqual([bad.n.fetched, bad.n.saved, bad.n.submitted], [1, 0, 0]);
+});
+
+test('a valid proof is resubmitted until it lands, without fetching again', async () => {
+  let saved: Proof | undefined, calls = 0, fetched = 0;
+  const r = rig({ loadProof: () => saved, saveProof: (_m, _k, p) => { saved = p; }, fetchProof: async () => { fetched++; return {} as Proof; }, submit: async () => { if (++calls < 12) throw new Error('rpc down'); return 'tx'; } });
+  for (let i = 0; i < 25; i++) { await r.advance(market(calls >= 12 ? { openTs: 1 } : {}), CFG); r.clock.t += 20; }
+  assert.deepEqual([fetched, calls], [1, 12]); assert.match(r.alerts.at(-1)!, /accepted/); assert.equal(r.alerts.length, 2);
 });
 
 test('settle keeps retrying, with growing gaps', async () => {

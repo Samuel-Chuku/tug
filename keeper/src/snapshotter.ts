@@ -41,7 +41,7 @@ export type SnapDeps = {
 };
 
 export function makeSnapshotter(d: SnapDeps) {
-  const tries = new Map<string, { n: number; next: number; gaveUp?: boolean }>();
+  const tries = new Map<string, { n: number; next: number }>(), submits = new Map<string, { n: number; next: number }>();
 
   /** Returns true if it may try now. Spaces retries out, and gives up after three. */
   function mayTry(key: string): boolean {
@@ -53,26 +53,37 @@ export function makeSnapshotter(d: SnapDeps) {
 
   async function snapshot(m: Market, kind: Kind, c: Config): Promise<void> {
     const name = kind === OPEN ? 'open' : 'close', key = `${m.id}-${name}`;
-    if (!mayTry(key)) return;
     const start = kind === OPEN ? m.lockTs : m.endTs, window = { from: start, to: start + c.toleranceS }, ids = [...m.a.ids, ...m.b.ids];
-    try {
-      let proof = d.loadProof(m, kind);
-      if (proof) await d.checkProof(proof, ids, window).catch(() => { proof = undefined; });
-      if (!proof) {
+    let proof = d.loadProof(m, kind);
+    if (proof) await d.checkProof(proof, ids, window).catch(() => { proof = undefined; });
+
+    if (!proof) {
+      if (!mayTry(key)) return;
+      try {
         if (!d.budget.available()) {
           tries.set(key, { n: MAX_TRIES, next: 0 });
-          return d.alert(`Market #${m.id}: zkFetch budget is used up (${d.budget.used()} this month), so there will be no ${name} snapshot. It will void and refund.`);
+          return await d.alert(`Market #${m.id}: zkFetch budget is used up (${d.budget.used()} this month), so there will be no ${name} snapshot. It will void and refund.`);
         }
         proof = await d.fetchProof(ids, `tug:v1:${m.address}:${name}`);
         await d.checkProof(proof, ids, window);
         d.saveProof(m, kind, proof);
+      } catch (e) {
+        const last = tries.get(key)?.n === MAX_TRIES;
+        return await d.alert(`Market #${m.id}: no ${name} proof (${errorText(e)}).${last ? ' That was the last try. It will void and refund.' : ' Retrying in a minute.'}`);
       }
+    }
+
+    // Submitting costs no quota, so keep at it until the window closes.
+    const t = submits.get(key) ?? { n: 0, next: 0 };
+    if (d.now() < t.next) return;
+    try {
       const tx = await d.submit(m, kind, proof);
-      tries.delete(key);
+      tries.delete(key); submits.delete(key);
       await d.alert(`Market #${m.id}: ${name} snapshot accepted. tx ${tx}`);
     } catch (e) {
-      const last = tries.get(key)?.n === MAX_TRIES;
-      await d.alert(`Market #${m.id}: ${name} snapshot failed (${errorText(e)}).${last ? ' That was the last try. It will void and refund.' : ' Retrying in a minute.'}`);
+      submits.set(key, { n: t.n + 1, next: d.now() + 30 });
+      if (t.n === 0) await d.alert(`Market #${m.id}: ${name} proof is ready but Solana refused it (${errorText(e)}). Retrying.`);
+      else log('submit_failed', { market: m.id, error: errorText(e) });
     }
   }
 

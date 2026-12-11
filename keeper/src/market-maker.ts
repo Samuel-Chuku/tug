@@ -24,7 +24,7 @@ export function slotToCreate(now: number, lockHours: number[]): number | undefin
 
 export async function buildDuel(seed: number): Promise<{ a: Side; b: Side }> {
   const denied = new Set<string>();
-  for (const c of DENYLIST) for (const coin of await categoryCoins(c, 250)) denied.add(coin.id);
+  for (const c of DENYLIST) for (const coin of await categoryCoins(c, 250, false)) denied.add(coin.id);
   for (let n = 0; n < DUELS.length; n++) {
     const duel = DUELS[(seed + n) % DUELS.length];
     let a = await categoryCoins(duel.a.category), b = await categoryCoins(duel.b.category);

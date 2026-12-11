@@ -26,7 +26,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financ
 
 Winners split the whole pool in proportion to their stakes, after a 2% fee. Everyone is refunded in full if one side has no bets, the two returns are within 0.01%, or a price proof doesn't arrive in time.
 
-**Baskets.** Each takes the 10 largest eligible coins in a category, weighted by market cap with a 25% cap. Stablecoins, wrapped and bridged tokens, coins trading under $1 million a day, and coins in both categories are left out.
+**Baskets.** Each takes the 10 largest eligible coins in a category, weighted by market cap with a 25% cap. Stablecoins, wrapped and bridged tokens, coins that barely move, coins trading under $1 million a day, and coins in both categories are left out.
 
 ## How CoinGecko API is used
 
@@ -75,10 +75,13 @@ Market [#202612114](https://solscan.io/account/71oejXosTykhaUKDAS7NCeKidfnzoHxCW
 |---|---|
 | Market created | [44P3PSfd…](https://solscan.io/tx/44P3PSfdcbdLmy6XPZm3vFBcNjg4Xh5CjLthx3ELMS7e1eArtXRiSPsNeghs8LkcAsWMbe59eWS5nSCF7VayYYWT?cluster=devnet) |
 | Opening prices proven | [5JBnmuz5…](https://solscan.io/tx/5JBnmuz5Q5Y2sxd4whqXyZdL3fjjM4hdAwqcKKWLmoKa6g9dC5NvD2de3FbDiUPk4R5zbRhVHLjtcqTRDLt1m4vZ?cluster=devnet) |
+| Closing prices proven | [3NwBrUnF…](https://solscan.io/tx/3NwBrUnFUfNm5aKSevmME7g4wVztUV7Sbcq1QhDtD1jt7E3wuiNePyu8cPfKJQ5VvfusHKUwvjKWCcTa7fTxysmJ?cluster=devnet) |
+| Settled: Real World Assets won | [4rRLjb8W…](https://solscan.io/tx/4rRLjb8WpRG7dRguUw1mbLLG72h5g2ip7ypWDMzgrsZJSeW7x9gAi7SwLJXcenThqCBkJMmoiHjiw23icRmHse16?cluster=devnet) |
+| Winnings claimed | [24F4hFzx…](https://solscan.io/tx/24F4hFzx1M3dDKPhqUxnD3Gk4xuRY79KHbL67uKQRNQzeg81FdCmhfjnmknQmjuLAtcQs5KCmcvBdJTRFUx7AQuT?cluster=devnet) |
 
 ## Check a market yourself
 
-You don't need any keys:
+Open any market in the app and press **Verify this market**. Your browser reads the proofs from Solana directly. Or use the command line, which needs no keys:
 
 ```sh
 git clone https://github.com/Samuel-Chuku/tug.git
@@ -134,7 +137,8 @@ They cover every rule in the program, including a run of 200 random markets that
 - The code has not been audited. It's a devnet prototype and isn't available for real money.
 - The free Reclaim plan limits how many prices can be proven each month, so markets stop at a fixed budget and refund instead of settling without a proof.
 - The program clears the prices it stores, but Solana's transaction history keeps the proofs. That's what makes markets checkable later.
-- The Tug team places small bets on both sides to get markets started. The app says so.
+- Winnings not claimed within 30 days of a market ending go to the treasury.
+- The Tug team places small bets on both sides to get markets started, from wallets separate from the keeper's. The app says so.
 
 ## Repository
 

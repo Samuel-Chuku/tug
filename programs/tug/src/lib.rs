@@ -1,12 +1,13 @@
 use anchor_lang::prelude::*;
 
 pub mod errors;
+pub mod events;
+pub mod instructions;
+pub mod returns;
 pub mod state;
 pub mod verify;
 
-use errors::TugError;
-use state::*;
-use verify::{claim::Claim, prices::parse_context};
+use instructions::*;
 
 declare_id!("EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S");
 
@@ -14,151 +15,71 @@ declare_id!("EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S");
 pub mod tug {
     use super::*;
 
+    // Admin
+    pub fn initialize_config(ctx: Context<InitializeConfig>, args: InitArgs) -> Result<()> {
+        admin::initialize_config(ctx, args)
+    }
+    pub fn set_attestors(ctx: Context<AdminOnly>, attestors: Vec<[u8; 20]>) -> Result<()> {
+        admin::set_attestors(ctx, attestors)
+    }
+    pub fn set_params(ctx: Context<AdminOnly>, params: Params) -> Result<()> {
+        admin::set_params(ctx, params)
+    }
+    pub fn set_keeper(ctx: Context<AdminOnly>, keeper: Pubkey) -> Result<()> {
+        admin::set_keeper(ctx, keeper)
+    }
+    pub fn pause(ctx: Context<AdminOnly>) -> Result<()> {
+        admin::set_paused(ctx, true)
+    }
+    pub fn unpause(ctx: Context<AdminOnly>) -> Result<()> {
+        admin::set_paused(ctx, false)
+    }
+
+    // Markets and entries
+    pub fn create_market(
+        ctx: Context<CreateMarket>,
+        id: u64,
+        side_a: SideArgs,
+        side_b: SideArgs,
+        params_hash: [u8; 32],
+        lock_ts: i64,
+        end_ts: i64,
+    ) -> Result<()> {
+        market::create_market(ctx, id, side_a, side_b, params_hash, lock_ts, end_ts)
+    }
+    pub fn enter(ctx: Context<Enter>, side: u8, amount: u64) -> Result<()> {
+        market::enter(ctx, side, amount)
+    }
+
+    // Snapshots
     pub fn init_buffer(ctx: Context<InitBuffer>, kind: u8, total_len: u16) -> Result<()> {
-        require!(kind <= KIND_CLOSE, TugError::BadKind);
-        require!(total_len as usize <= MAX_BUFFER, TugError::BadBufferWrite);
-        let b = &mut ctx.accounts.buffer;
-        b.market = ctx.accounts.market.key();
-        b.submitter = ctx.accounts.keeper.key();
-        b.kind = kind;
-        b.total_len = total_len;
-        b.bump = ctx.bumps.buffer;
-        Ok(())
+        snapshot::init_buffer(ctx, kind, total_len)
     }
-
     pub fn write_buffer(ctx: Context<WriteBuffer>, offset: u16, bytes: Vec<u8>) -> Result<()> {
-        let b = &mut ctx.accounts.buffer;
-        require!(
-            offset as usize == b.data.len()
-                && b.data.len() + bytes.len() <= b.total_len as usize,
-            TugError::BadBufferWrite
-        );
-        b.data.extend_from_slice(&bytes);
-        Ok(())
+        snapshot::write_buffer(ctx, offset, bytes)
     }
-
     /// Clears a buffer whose proof was rejected, so a new one can be written.
     pub fn close_buffer(_ctx: Context<CloseBuffer>, _kind: u8) -> Result<()> {
         Ok(())
     }
-
     pub fn submit_snapshot(ctx: Context<SubmitSnapshot>, kind: u8) -> Result<()> {
-        let (config, market) = (&ctx.accounts.config, &mut ctx.accounts.market);
-        let buffer = &ctx.accounts.buffer;
-        require!(market.state == STATE_OPEN, TugError::BadState);
-        require!(buffer.data.len() == buffer.total_len as usize, TugError::BadClaim);
-
-        let claim = Claim::parse(&buffer.data)?;
-        require!(claim.params_hash() == market.params_hash, TugError::ParamsMismatch);
-
-        let signer = claim.signer()?;
-        let known = &config.attestors[..(config.attestor_count as usize).min(MAX_ATTESTORS)];
-        require!(known.contains(&signer), TugError::UnknownAttestor);
-
-        let start = if kind == KIND_OPEN { market.lock_ts } else { market.end_ts };
-        let window = start..=start + config.tolerance_s as i64;
-        let ts = claim.timestamp_s as i64;
-        require!(window.contains(&ts), TugError::OutsideWindow);
-        require!(
-            window.contains(&Clock::get()?.unix_timestamp),
-            TugError::SubmissionOutsideWindow
-        );
-
-        let current = if kind == KIND_OPEN { market.open_ts } else { market.close_ts };
-        require!(current == 0 || ts < current, TugError::NotEarlier);
-
-        let prices = {
-            let ids: [&[u8]; 20] = core::array::from_fn(|i| {
-                if i < 10 { market.side_a.id(i) } else { market.side_b.id(i - 10) }
-            });
-            parse_context(claim.context, &ids)?
-        };
-
-        if kind == KIND_OPEN {
-            market.open_ts = ts;
-            market.open_prices = prices;
-            market.open_submitter = ctx.accounts.keeper.key();
-        } else {
-            market.close_ts = ts;
-            market.close_submitter = ctx.accounts.keeper.key();
-        }
-        emit!(SnapshotAccepted {
-            market: market.key(),
-            kind,
-            ts,
-            attestor: signer,
-            submitter: ctx.accounts.keeper.key(),
-        });
-        Ok(())
+        snapshot::submit_snapshot(ctx, kind)
     }
-}
 
-#[event]
-pub struct SnapshotAccepted {
-    pub market: Pubkey,
-    pub kind: u8,
-    pub ts: i64,
-    pub attestor: [u8; 20],
-    pub submitter: Pubkey,
-}
-
-#[derive(Accounts)]
-#[instruction(kind: u8)]
-pub struct InitBuffer<'info> {
-    #[account(mut)]
-    pub keeper: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = keeper @ TugError::NotKeeper)]
-    pub config: Box<Account<'info, Config>>,
-    #[account(seeds = [b"market", market.id.to_le_bytes().as_ref()], bump = market.bump)]
-    pub market: Box<Account<'info, Market>>,
-    #[account(
-        init, payer = keeper, space = 8 + SnapshotBuffer::INIT_SPACE,
-        seeds = [b"buf", market.key().as_ref(), keeper.key().as_ref(), &[kind]], bump
-    )]
-    pub buffer: Box<Account<'info, SnapshotBuffer>>,
-    pub system_program: Program<'info, System>,
-}
-
-#[derive(Accounts)]
-pub struct WriteBuffer<'info> {
-    pub keeper: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = keeper @ TugError::NotKeeper)]
-    pub config: Box<Account<'info, Config>>,
-    #[account(
-        mut,
-        seeds = [b"buf", buffer.market.as_ref(), keeper.key().as_ref(), &[buffer.kind]],
-        bump = buffer.bump
-    )]
-    pub buffer: Box<Account<'info, SnapshotBuffer>>,
-}
-
-#[derive(Accounts)]
-#[instruction(kind: u8)]
-pub struct CloseBuffer<'info> {
-    #[account(mut)]
-    pub submitter: Signer<'info>,
-    #[account(
-        mut, close = submitter,
-        has_one = submitter @ TugError::NotSubmitter,
-        seeds = [b"buf", buffer.market.as_ref(), buffer.submitter.as_ref(), &[kind]],
-        bump = buffer.bump
-    )]
-    pub buffer: Box<Account<'info, SnapshotBuffer>>,
-}
-
-#[derive(Accounts)]
-#[instruction(kind: u8)]
-pub struct SubmitSnapshot<'info> {
-    #[account(mut)]
-    pub keeper: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = keeper @ TugError::NotKeeper)]
-    pub config: Box<Account<'info, Config>>,
-    #[account(mut, seeds = [b"market", market.id.to_le_bytes().as_ref()], bump = market.bump)]
-    pub market: Box<Account<'info, Market>>,
-    #[account(
-        mut, close = keeper,
-        seeds = [b"buf", market.key().as_ref(), keeper.key().as_ref(), &[kind]],
-        bump = buffer.bump
-    )]
-    pub buffer: Box<Account<'info, SnapshotBuffer>>,
+    // Outcomes and payouts
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        payout::settle(ctx)
+    }
+    pub fn void_if_stale(ctx: Context<VoidIfStale>) -> Result<()> {
+        payout::void_if_stale(ctx)
+    }
+    pub fn claim(ctx: Context<Payout>) -> Result<()> {
+        payout::claim(ctx)
+    }
+    pub fn refund(ctx: Context<Payout>) -> Result<()> {
+        payout::refund(ctx)
+    }
+    pub fn close_market(ctx: Context<CloseMarket>) -> Result<()> {
+        payout::close_market(ctx)
+    }
 }

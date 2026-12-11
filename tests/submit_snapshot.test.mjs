@@ -113,10 +113,11 @@ test('the close snapshot uses the end of the market', async () => {
   s.setNow(s.endTs + 60);
   await rejects(s.submit(await claimWith({ timestampS: s.lockTs + 5 }), 1), 'OutsideWindow');
   const s2 = await setup();
+  await s2.submit(t.s1Claim());
   s2.setNow(s2.endTs + 60);
   await s2.submit(await claimWith({ timestampS: s2.endTs + 5 }), 1);
   assert.equal(s2.read().closeTs, s2.endTs + 5);
-  assert.equal(s2.read().openTs, 0);
+  assert.equal(s2.read().openTs, TS);
 });
 
 test('only an earlier snapshot replaces an existing one', async () => {

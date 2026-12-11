@@ -34,4 +34,38 @@ pub enum TugError {
     BadBufferWrite,
     #[msg("Market is not in the right state")]
     BadState,
+    #[msg("Only the upgrade authority can initialize")]
+    NotUpgradeAuthority,
+    #[msg("Only the admin can do this")]
+    NotAdmin,
+    #[msg("A config value is out of range")]
+    BadConfig,
+    #[msg("New markets and entries are paused")]
+    Paused,
+    #[msg("Baskets need 10 coins each, with weights that sum to 10,000 and none above 2,500")]
+    BadBasket,
+    #[msg("Market times are invalid")]
+    BadSchedule,
+    #[msg("Entries for this market are closed")]
+    EntriesClosed,
+    #[msg("Side must be A (0) or B (1)")]
+    BadSide,
+    #[msg("You already hold the other side")]
+    WrongSide,
+    #[msg("Stake is below the minimum or above the maximum")]
+    BadStake,
+    #[msg("A close snapshot needs an open snapshot first")]
+    NoOpenSnapshot,
+    #[msg("Too early for this")]
+    TooEarly,
+    #[msg("A snapshot is missing")]
+    MissingSnapshot,
+    #[msg("This market has already settled")]
+    AlreadySettled,
+    #[msg("This position has already been paid")]
+    AlreadyClaimed,
+    #[msg("This position didn't win")]
+    NotWinner,
+    #[msg("Arithmetic overflow")]
+    Overflow,
 }

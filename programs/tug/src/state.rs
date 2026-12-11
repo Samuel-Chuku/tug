@@ -5,6 +5,20 @@ pub const MAX_BUFFER: usize = 3072;
 pub const KIND_OPEN: u8 = 0;
 pub const KIND_CLOSE: u8 = 1;
 pub const STATE_OPEN: u8 = 0;
+pub const STATE_SETTLED: u8 = 1;
+pub const STATE_VOIDED: u8 = 2;
+pub const STATE_CLOSED: u8 = 3;
+pub const SIDE_A: u8 = 0;
+pub const SIDE_B: u8 = 1;
+/// `Market.winner` until a market settles.
+pub const NO_WINNER: u8 = 255;
+pub const MARKET_S: i64 = 21_600;
+pub const SHORT_MARKET_S: i64 = 3_600;
+/// Upper bound for `tolerance_s`. Below the shortest market, so the open window
+/// is always over before the close window starts.
+pub const MAX_TOLERANCE_S: u32 = 1_800;
+pub const MAX_FEE_BPS: u16 = 500;
+pub const SWEEP_AFTER_S: i64 = 30 * 86_400;
 
 #[account]
 #[derive(InitSpace)]
@@ -64,8 +78,22 @@ pub struct Market {
     pub winner: u8,
     pub r_a: i128,
     pub r_b: i128,
+    pub positions_a: u32,
+    pub positions_b: u32,
+    /// Payouts or refunds still owed. Set when the market settles or voids.
+    pub claims_left: u32,
     pub bump: u8,
     pub vault_bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Position {
+    pub owner: Pubkey,
+    pub side: u8,
+    pub amount: u64,
+    pub claimed: bool,
+    pub bump: u8,
 }
 
 #[account]

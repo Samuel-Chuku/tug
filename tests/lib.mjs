@@ -34,17 +34,23 @@ export function marketData({ id, lockTs, endTs, ids, paramsHash, bump }) {
   const side = l => Buffer.concat([Buffer.alloc(24), ...l.map(x => { const b = Buffer.alloc(40); b.write(x); return b; }),
     Buffer.from(l.map(x => x.length)), ...l.map(() => u16(1000))]);
   return Buffer.concat([disc('account:Market'), u64(id), Buffer.from([0]), i64(lockTs), i64(endTs), side(ids.slice(0, 10)), side(ids.slice(10)),
-    hex(paramsHash), i64(0), Buffer.alloc(320), Buffer.alloc(32), i64(0), Buffer.alloc(32), Buffer.alloc(24), Buffer.from([0]), Buffer.alloc(32), Buffer.from([bump, 0])]);
+    hex(paramsHash), i64(0), Buffer.alloc(320), Buffer.alloc(32), i64(0), Buffer.alloc(32), Buffer.alloc(24), Buffer.from([0]), Buffer.alloc(32), Buffer.alloc(12), Buffer.from([bump, 0])]);
 }
 
 const OPEN_TS = 8 + 8 + 1 + 16 + 454 * 2 + 32;
+const u128 = (d, o) => d.readBigUInt64LE(o) + (d.readBigUInt64LE(o + 8) << 64n);
+const i128 = (d, o) => d.readBigUInt64LE(o) + (d.readBigInt64LE(o + 8) << 64n);
 export function readMarket(d) {
   d = Buffer.from(d);
-  const p = OPEN_TS + 8;
+  const p = OPEN_TS + 8, c = p + 320 + 32, w = c + 8 + 32 + 24;
   return {
+    state: d[16],
     openTs: Number(d.readBigInt64LE(OPEN_TS)),
-    prices: Array.from({ length: 20 }, (_, i) => d.readBigUInt64LE(p + i * 16) + (d.readBigUInt64LE(p + i * 16 + 8) << 64n)),
-    closeTs: Number(d.readBigInt64LE(p + 320 + 32)),
+    prices: Array.from({ length: 20 }, (_, i) => u128(d, p + i * 16)),
+    closeTs: Number(d.readBigInt64LE(c)),
+    poolA: d.readBigUInt64LE(c + 40), poolB: d.readBigUInt64LE(c + 48), fee: d.readBigUInt64LE(c + 56),
+    winner: d[w], rA: i128(d, w + 1), rB: i128(d, w + 17),
+    positionsA: d.readUInt32LE(w + 33), positionsB: d.readUInt32LE(w + 37), claimsLeft: d.readUInt32LE(w + 41),
   };
 }
 
@@ -74,3 +80,42 @@ export const initBufferIx = (who, config, market, buffer, kind, len) => ix('init
 export const writeBufferIx = (who, config, buffer, offset, bytes) => ix('write_buffer', [signer(who, AccountRole.READONLY_SIGNER), acc(config, R), acc(buffer, W)], u16(offset), u32(bytes.length), bytes);
 export const submitIx = (who, config, market, buffer, kind) => ix('submit_snapshot', [signer(who), acc(config, R), acc(market, W), acc(buffer, W)], Buffer.from([kind]));
 export const closeBufferIx = (who, buffer, kind) => ix('close_buffer', [signer(who), acc(buffer, W)], Buffer.from([kind]));
+
+// ---- full program: PDAs, SPL accounts and the remaining instructions
+export const TOKEN = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const LOADER = address('BPFLoaderUpgradeab1e11111111111111111111111');
+export const vaultPda = async market => (await pda(['vault', pk(market)]))[0];
+export const positionPda = async (market, owner) => (await pda(['position', pk(market), pk(owner)]))[0];
+export const programDataPda = async () => (await getProgramDerivedAddress({ programAddress: LOADER, seeds: [pk(PROGRAM)] }))[0];
+export { LOADER, pk };
+export const mintData = () => Buffer.concat([Buffer.alloc(36), u64(0), Buffer.from([6, 1]), Buffer.alloc(36)]);
+export const tokenData = (mint, owner, amount) => Buffer.concat([pk(mint), pk(owner), u64(amount), Buffer.alloc(36), Buffer.from([1]), Buffer.alloc(12 + 8 + 36)]);
+export const tokenAmount = d => Buffer.from(d).readBigUInt64LE(64);
+
+export const defaultParams = { feeBps: 200, reward: 250_000, tolerance: 900, grace: 7200, min: 1, max: 1_000_000_000_000, short: true };
+const paramBytes = p => Buffer.concat([u16(p.feeBps), u64(p.reward), u32(p.tolerance), u32(p.grace), u64(p.min), u64(p.max), Buffer.from([p.short ? 1 : 0])]);
+const attestorBytes = l => Buffer.concat([u32(l.length), ...l.map(hex)]);
+const sideBytes = s => Buffer.concat([str(s.label), u32(s.ids.length), ...s.ids.map(str), u32(s.weights.length), ...s.weights.map(u16)]);
+
+export const initConfigIx = (admin, config, mint, programData, { keeper, treasury, attestors, params }) => ix('initialize_config',
+  [signer(admin), acc(config, W), acc(mint, R), acc(PROGRAM, R), acc(programData, R), acc(SYSTEM, R)], pk(keeper), pk(treasury), attestorBytes(attestors), paramBytes(params));
+const adminIx = (name, admin, config, ...args) => ix(name, [signer(admin, AccountRole.READONLY_SIGNER), acc(config, W)], ...args);
+export const setAttestorsIx = (a, c, list) => adminIx('set_attestors', a, c, attestorBytes(list));
+export const setParamsIx = (a, c, p) => adminIx('set_params', a, c, paramBytes(p));
+export const setKeeperIx = (a, c, k) => adminIx('set_keeper', a, c, pk(k));
+export const pauseIx = (a, c) => adminIx('pause', a, c);
+export const unpauseIx = (a, c) => adminIx('unpause', a, c);
+export const createMarketIx = (keeper, config, market, vault, mint, m) => ix('create_market',
+  [signer(keeper), acc(config, R), acc(market, W), acc(vault, W), acc(mint, R), acc(TOKEN, R), acc(SYSTEM, R)],
+  u64(m.id), sideBytes(m.a), sideBytes(m.b), hex(m.paramsHash), i64(m.lockTs), i64(m.endTs));
+export const enterIx = (owner, config, market, vault, position, token, side, amount) => ix('enter',
+  [signer(owner), acc(config, R), acc(market, W), acc(vault, W), acc(position, W), acc(token, W), acc(TOKEN, R), acc(SYSTEM, R)], Buffer.from([side]), u64(amount));
+export const settleIx = (config, market, vault, treasury, openTok, closeTok) => ix('settle',
+  [acc(config, R), acc(market, W), acc(vault, W), acc(treasury, W), acc(openTok, W), acc(closeTok, W), acc(TOKEN, R)]);
+export const voidIx = (config, market) => ix('void_if_stale', [acc(config, R), acc(market, W)]);
+const payoutIx = name => (owner, market, vault, position, token) => ix(name,
+  [signer(owner, AccountRole.READONLY_SIGNER), acc(market, W), acc(vault, W), acc(position, W), acc(token, W), acc(TOKEN, R)]);
+export const claimIx = payoutIx('claim');
+export const refundIx = payoutIx('refund');
+export const closeMarketIx = (admin, config, market, vault, treasury) => ix('close_market',
+  [signer(admin), acc(config, R), acc(market, W), acc(vault, W), acc(treasury, W), acc(TOKEN, R)]);

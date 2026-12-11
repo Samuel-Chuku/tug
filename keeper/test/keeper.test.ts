@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { generateKeyPairSigner, type Address } from '@solana/kit';
+// @ts-ignore: the on-chain tests' own encoders, written separately, so the two check each other
+import * as onchain from '../../tests/lib.mjs';
+import { pickBaskets, weights } from '../src/lib/basket.ts';
+import { fileBudget } from '../src/lib/budget.ts';
+import { parseLockHours, redact } from '../src/lib/env.ts';
+import { checkProof, type Proof } from '../src/lib/proof.ts';
+import * as tug from '../src/lib/tug.ts';
+import { ensureMarket, marketId, SIX_H, slotToCreate, type MakerDeps } from '../src/market-maker.ts';
+import { makeSnapshotter, nextStep, type SnapDeps } from '../src/snapshotter.ts';
+import { DUELS } from '../src/duels.ts';
+
+const S1 = onchain.S1, IDS: string[] = S1.ids;
+const at = (iso: string) => Date.parse(iso) / 1000;
+const LOCK = at('2026-12-13T12:00:00Z');
+const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
+const market = (over: Partial<tug.Market> = {}): tug.Market => ({
+  address: 'M' as Address, id: 1n, state: 0, lockTs: LOCK, endTs: LOCK + SIX_H, a: side(IDS.slice(0, 10)), b: side(IDS.slice(10)), paramsHash: '', openTs: 0, openSubmitter: '' as Address,
+  closeTs: 0, closeSubmitter: '' as Address, poolA: 1n, poolB: 1n, feePaid: 0n, winner: 255, rA: 0n, rB: 0n, claimsLeft: 0, ...over,
+});
+const CFG = { toleranceS: 900, voidGraceS: 7200, attestors: [], treasury: '' };
+
+// ---- matching the program and the real proof
+
+test('the request string matches the real proof byte for byte', () => {
+  assert.equal(tug.priceParameters([...IDS].reverse()), S1.proof.claimData.parameters);
+  assert.equal('0x' + tug.paramsHash(IDS), onchain.paramsHash(S1.proof.claimData.parameters));
+});
+
+test('instructions and addresses match the on-chain tests', async () => {
+  const k = await generateKeyPairSigner(), [config] = await onchain.configPda(), [m] = await onchain.marketPda(7);
+  const vault = await onchain.vaultPda(m), buf = await onchain.bufferPda(m, k.address, 1), a = side(IDS.slice(0, 10)), b = side(IDS.slice(10));
+  const same = (mine: any, theirs: any) => {
+    assert.deepEqual(Buffer.from(mine.data), Buffer.from(theirs.data));
+    assert.deepEqual(mine.accounts.map((x: any) => [x.address, x.role]), theirs.accounts.map((x: any) => [x.address, x.role]));
+  };
+  same(await tug.createMarketIx(k, { id: 7, a, b, lockTs: 5, endTs: 9 }), onchain.createMarketIx(k, config, m, vault, tug.USDC, { id: 7, a, b, paramsHash: onchain.paramsHash(tug.priceParameters(IDS)), lockTs: 5, endTs: 9 }));
+  same(await tug.initBufferIx(k, m, 1, 2000), onchain.initBufferIx(k, config, m, buf, 1, 2000));
+  same(await tug.writeBufferIx(k, m, 1, 900, Buffer.from('abc')), onchain.writeBufferIx(k, config, buf, 900, Buffer.from('abc')));
+  same(await tug.closeBufferIx(k, m, 1), onchain.closeBufferIx(k, buf, 1));
+  same(await tug.submitSnapshotIx(k, m, 1), onchain.submitIx(k, config, m, buf, 1));
+  same(await tug.voidIfStaleIx(m), onchain.voidIx(config, m));
+  const s = k.address, ata = await tug.ataPda(s);
+  same(await tug.settleIx(market({ address: m, openSubmitter: s, closeSubmitter: s }), s), onchain.settleIx(config, m, vault, ata, ata, ata));
+  same(await tug.enterIx(k, m, 1, 5n), onchain.enterIx(k, config, m, vault, await onchain.positionPda(m, s), ata, 1, 5));
+  assert.deepEqual(tug.encodeClaim(onchain.s1Claim()), onchain.encodeClaim(onchain.s1Claim()));
+  const params = { feeBps: 200, reward: 1, tolerance: 900, grace: 7200, min: 1, max: 2, short: true };
+  const mine = await tug.initConfigIx(k, { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params });
+  same(mine, onchain.initConfigIx(k, config, tug.USDC, await onchain.programDataPda(), { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params }));
+});
+
+test('accounts decode correctly', async () => {
+  const k = (await generateKeyPairSigner()).address;
+  const m = tug.decodeMarket('x' as Address, onchain.marketData({ id: 9, lockTs: 100, endTs: 200, ids: IDS, paramsHash: '0x' + 'ab'.repeat(32), bump: 1 }));
+  assert.deepEqual([m.id, m.state, m.lockTs, m.endTs, m.openTs, m.closeTs, m.claimsLeft, m.paramsHash], [9n, 0, 100, 200, 0, 0, 0, 'ab'.repeat(32)]);
+  assert.deepEqual([...m.a.ids, ...m.b.ids], IDS); assert.deepEqual(m.b.weights, Array(10).fill(1000));
+  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.S1_ATTESTOR], bump: 3 }));
+  assert.deepEqual([c.keeper, c.attestors, c.toleranceS, c.voidGraceS, c.paused], [k, [onchain.S1_ATTESTOR], 900, 7200, false]);
+});
+
+// ---- baskets and schedule
+
+test('weights sum to 10,000, never exceed 25%, and keep the market-cap order', () => {
+  for (let n = 0; n < 500; n++) {
+    const caps = Array.from({ length: 10 }, () => 10 ** (Math.random() * 6)).sort((a, b) => b - a), w = weights(caps);
+    assert.equal(w.reduce((a, b) => a + b), 10_000);
+    assert.ok(w.every((x, i) => x >= 1 && x <= 2500 && (i === 0 || x <= w[i - 1] + 1)), JSON.stringify(w));
+  }
+  assert.deepEqual(weights(Array(10).fill(5)), Array(10).fill(1000));
+});
+
+test('baskets drop denied, illiquid, unpriced and shared coins, and need 10 each', () => {
+  const coins = (p: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${p}${i}`, symbol: '', market_cap: 1000 - i, total_volume: 2e6, current_price: 1 }));
+  const A = coins('a', 14), B = coins('b', 12), shared = { ...A[0], id: 'both' };
+  A[1].total_volume = 999_999; A[2].current_price = null as any; A[3].id = 'Bad_ID';
+  const r = pickBaskets([shared, ...A], [shared, ...B], new Set(['a0']))!;
+  assert.deepEqual(r.a.map(c => c.id), ['a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13']);
+  assert.deepEqual(r.b.map(c => c.id), B.slice(0, 10).map(c => c.id));
+  assert.equal(pickBaskets(A.slice(0, 13), B, new Set(['a0'])), undefined);
+  for (const d of DUELS) for (const s of [d.a, d.b]) assert.ok(s.label.length <= 24);
+});
+
+test('market ids and lock times follow the schedule', () => {
+  assert.equal(marketId(LOCK), 202612132); assert.equal(marketId(at('2026-12-14T00:00:00Z')), 202612140); assert.equal(marketId(LOCK + 7, 4), 202612134);
+  const all = [0, 6, 12, 18];
+  assert.equal(slotToCreate(LOCK - SIX_H, all), LOCK);      // opens the moment the previous one locks
+  assert.equal(slotToCreate(LOCK - 1200, all), LOCK);
+  assert.equal(slotToCreate(LOCK - 599, all), undefined);   // too little time left to enter
+  assert.equal(slotToCreate(LOCK - SIX_H, [12]), LOCK); assert.equal(slotToCreate(LOCK, [12]), undefined); assert.equal(slotToCreate(LOCK, []), undefined);
+  assert.deepEqual(parseLockHours('18, 0,6,12'), all); assert.deepEqual(parseLockHours('12'), [12]); assert.deepEqual(parseLockHours(''), []);
+  for (const bad of ['7', 'x', '0,,6x']) assert.throws(() => parseLockHours(bad));
+});
+
+test('running the market maker twice creates one market', async () => {
+  let made: tug.Market | undefined, creates = 0; const alerts: string[] = [];
+  const d: MakerDeps = {
+    now: () => 0, getMarket: async () => made, buildDuel: async () => ({ a: side(IDS.slice(0, 10)), b: side(IDS.slice(10)) }),
+    create: async m => { creates++; made = market({ a: m.a, b: m.b, paramsHash: tug.paramsHash([...m.a.ids, ...m.b.ids]) }); return 'tx'; }, alert: async t => { alerts.push(t); },
+  };
+  assert.equal(await ensureMarket(d, LOCK), 'created'); assert.equal(await ensureMarket(d, LOCK), 'exists');
+  assert.equal(creates, 1); assert.equal(alerts.length, 1);
+});
+
+// ---- snapshots
+
+test('each market gets the right step at the right time', () => {
+  const E = LOCK + SIX_H, opened = { openTs: LOCK + 90 }, both = { ...opened, closeTs: E + 90 };
+  const step = (o: Partial<tug.Market>, now: number) => { const s = nextStep(market(o), now, CFG); return s.do === 'snapshot' ? (s.kind ? 'close' : 'open') : s.do; };
+  for (const [o, now, want] of [
+    [{}, LOCK - 1, 'wait'], [{}, LOCK + 119, 'wait'], [{}, LOCK + 120, 'open'], [{}, LOCK + 840, 'open'], [{}, LOCK + 841, 'wait'], [{}, LOCK + 7200, 'wait'], [{}, LOCK + 7206, 'void'],
+    [opened, LOCK + 200, 'wait'], [opened, E + 119, 'wait'], [opened, E + 120, 'close'], [opened, E + 841, 'wait'], [opened, LOCK + 7206, 'wait'], [opened, E + 7206, 'void'],
+    [both, E + 900, 'wait'], [both, E + 905, 'wait'], [both, E + 906, 'settle'], [both, E + 99_999, 'settle'], [{ ...both, state: 1 }, E + 99_999, 'wait'], [{ state: 2 }, LOCK + 99_999, 'wait'],
+  ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${JSON.stringify(o)} at lock+${now - LOCK}`);
+});
+
+function rig(over: Partial<SnapDeps> = {}) {
+  const n = { fetched: 0, submitted: 0, saved: 0 }, alerts: string[] = [], clock = { t: LOCK + 130 };
+  let used = 0;
+  const d: SnapDeps = {
+    now: () => clock.t, budget: { used: () => used, available: () => used < 85, spend: x => (used += x) },
+    loadProof: () => undefined, saveProof: () => { n.saved++; }, fetchProof: async () => { n.fetched++; return {} as Proof; }, checkProof: async () => {},
+    submit: async () => { n.submitted++; return 'tx'; }, settle: async () => 'tx', void: async () => 'tx', alert: async t => { alerts.push(t); }, ...over,
+  };
+  return { advance: makeSnapshotter(d), n, alerts, clock, spend: (x: number) => { used += x; } };
+}
+
+test('an accepted snapshot is never fetched again', async () => {
+  const r = rig();
+  await r.advance(market({ openTs: LOCK + 90 }), CFG);
+  assert.deepEqual(r.n, { fetched: 0, submitted: 0, saved: 0 });
+  await r.advance(market(), CFG);
+  assert.deepEqual(r.n, { fetched: 1, submitted: 1, saved: 1 });
+});
+
+test('at 85 zkFetches the snapshotter refuses and alerts, once', async () => {
+  const r = rig(); r.spend(85);
+  for (let i = 0; i < 5; i++) { await r.advance(market(), CFG); r.clock.t += 61; }
+  assert.equal(r.n.fetched, 0); assert.equal(r.alerts.length, 1); assert.match(r.alerts[0], /budget is used up \(85/);
+});
+
+test('a failing fetch is retried a minute apart, three times at most', async () => {
+  let calls = 0; const r = rig({ fetchProof: async () => { calls++; throw new Error('no'); } });
+  for (let i = 0; i < 30; i++) { await r.advance(market(), CFG); r.clock.t += 20; }
+  assert.equal(calls, 3); assert.match(r.alerts.at(-1)!, /last try/);
+});
+
+test('a saved proof is reused, and a bad proof is never submitted', async () => {
+  const saved = rig({ loadProof: () => ({}) as Proof }); await saved.advance(market(), CFG);
+  assert.deepEqual([saved.n.fetched, saved.n.submitted], [0, 1]);
+  const bad = rig({ checkProof: async () => { throw new Error('proof timestamp is -3 s'); } }); await bad.advance(market(), CFG);
+  assert.deepEqual([bad.n.fetched, bad.n.saved, bad.n.submitted], [1, 0, 0]);
+});
+
+test('settle keeps retrying, with growing gaps', async () => {
+  let calls = 0; const r = rig({ settle: async () => { calls++; throw new Error('rpc down'); } }); r.clock.t = LOCK + SIX_H + 1000;
+  const m = market({ openTs: 1, closeTs: 1 });
+  for (let i = 0; i < 180; i++) { await r.advance(m, CFG); r.clock.t += 20; }
+  assert.ok(calls >= 5 && calls <= 7, `${calls} tries in an hour`); assert.equal(r.alerts.length, 1);
+});
+
+test('a proof for other coins, another time or another attestor is refused locally', async () => {
+  const p: Proof = S1.proof, ts = p.claimData.timestampS, w = { from: ts - 10, to: ts + 890 }, known = [onchain.S1_ATTESTOR];
+  await assert.rejects(checkProof(p, [...IDS.slice(1), 'pepe'], w, known), /different request/);
+  await assert.rejects(checkProof(p, IDS, { from: ts + 1, to: ts + 901 }, known), /timestamp is -1 s/);
+  await assert.rejects(checkProof(p, IDS, w, ['0x' + '1'.repeat(40)]), /attestor/);
+});
+
+// ---- budget and secrets
+
+test('the budget survives restarts and resets each month', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tug-')), 'b.json'); let month = '2026-12';
+  const open = () => fileBudget(file, () => month);
+  open().spend(84); assert.ok(open().available()); open().spend(1); assert.equal(open().available(), false); assert.equal(open().used(), 85);
+  month = '2027-01'; assert.ok(open().available()); assert.equal(open().used(), 0);
+});
+
+test('no secret survives redaction, even inside escaped JSON', () => {
+  const old = { ...process.env }, key = 'CG-' + 'k'.repeat(24);
+  Object.assign(process.env, { COINGECKO_API_KEY: key, RECLAIM_ORG_TOKEN: 'rorg_' + 't'.repeat(30), SOLANA_RPC_URL: 'https://x.helius-rpc.com/?api-key=1234-abcd-5678', DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/secretsecret' });
+  try {
+    for (const secret of [key, process.env.RECLAIM_ORG_TOKEN!, process.env.SOLANA_RPC_URL!, '1234-abcd-5678', process.env.DISCORD_WEBHOOK_URL!]) {
+      const nested = JSON.stringify({ request_json: JSON.stringify({ secretParams: { headers: { 'x-cg-pro-api-key': secret } } }) });
+      for (const text of [secret, `error at ${secret}!`, nested]) assert.ok(!redact(text).includes(secret));
+    }
+    const other = JSON.stringify(JSON.stringify({ 'x-cg-pro-api-key': 'unknown-key-value' }));
+    assert.ok(!redact(other).includes('unknown-key-value'), 'a key we were not told about');
+  } finally { process.env = old; }
+});

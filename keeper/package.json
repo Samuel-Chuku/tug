@@ -4,8 +4,24 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "start": "node --env-file=../.env.local src/main.ts",
+    "once": "node --env-file=../.env.local src/main.ts --once",
+    "dry-run": "node --env-file=../.env.local src/dry-run.ts",
+    "create-short": "node --env-file=../.env.local src/create-short.ts",
+    "enter": "node --env-file=../.env.local src/enter.ts",
+    "init-config": "node --env-file=../.env.local src/init-config.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
+    "@noble/hashes": "2.2.0",
     "@reclaimprotocol/client": "0.2.11",
-    "@reclaimprotocol/zk-fetch": "2.2.0"
+    "@reclaimprotocol/zk-fetch": "2.2.0",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
   }
 }

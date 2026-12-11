@@ -6,7 +6,7 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import * as onchain from '../../tests/lib.mjs';
 import bs58, { toKey } from '../lib/base58.ts';
 import * as tug from '../lib/tug.ts';
-import { arrange, betStatus, collectable, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
+import { arrange, betStatus, collectable, previewPayout, result, when, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
 
 const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
@@ -99,6 +99,19 @@ test('your bets lists what to collect first', () => {
   const ms = [market({ id: 'running', lockTs: 900 }), market({ id: 'lost', lockTs: 800, state: 1, winner: 1 }), market({ id: 'not mine', lockTs: 700 }), market({ id: 'refund', lockTs: 100, state: 2 })];
   const r = myBets(ms, ['lost', 'running', 'refund'].map(marketId => pos({ marketId })));
   assert.deepEqual(r.map(x => [x.m.id, x.due]), [['refund', true], ['running', false], ['lost', false]]);
+});
+
+test('the bet form previews what a win pays', () => {
+  assert.equal(previewPayout(market({ poolA: '5000000', poolB: '10000000' }), 1, 0n, 5_000_000n, 200), 6_533_333n); // 5 of 15 on side B, 20 total less 2%
+  assert.equal(previewPayout(market({ poolA: '5000000', poolB: '10000000' }), 1, 5_000_000n, 0n, 200), 7_350_000n); // same as claiming now
+  assert.equal(previewPayout(market({ poolB: '0' }), 0, 0n, 1_000_000n, 200), undefined);
+  assert.equal(previewPayout(market({ poolA: '0', poolB: '0' }), 1, 0n, 2_000_000n, 200), undefined);
+});
+
+test('past markets say how they came out', () => {
+  assert.equal(result(market({ state: 1, winner: 1, rA: '-13382000543818572', rB: '-9838322265176800' }), 0, 900), 'x won, −0.98% vs −1.34%');
+  assert.equal(result(market({ state: 2 }), 0, 900), 'Voided. Everyone was refunded'); assert.equal(result(market({ state: 3 }), 0, 900), 'Voided. Everyone was refunded');
+  assert.equal(result(market({ openTs: 1090 }), 1100, 900), 'Live'); assert.equal(when(1797001295), '11 Dec, 15:01 UTC');
 });
 
 test('small helpers', () => {

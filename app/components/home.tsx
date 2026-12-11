@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { arrange, betStatus, myBets, usdc } from '../lib/market.ts';
+import { arrange, betStatus, myBets, result, usdc, when } from '../lib/market.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
 import { useApi, useNow } from './hooks.ts';
 import { HowItWorks } from './how-it-works.tsx';
@@ -36,13 +36,19 @@ function Markets({ markets, config, now, positions, connected, betsLoaded, betsE
       {open && show(open)}
       {live && show(live)}
       {!open && !live && <p>No market is running right now. The next one opens soon.</p>}
-      {past[0] && <p>Last market: <Link href={`/m/${past[0].id}`}>{past[0].a.label} vs {past[0].b.label}</Link></p>}
       {connected && (
         <section id="your-bets" aria-labelledby="your-bets-title">
           <h2 id="your-bets-title">Your bets</h2>
           {bets.length > 0
             ? <ul>{bets.map(({ m, p }) => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>: {usdc(p.amount)} USDC on {p.side === 0 ? m.a.label : m.b.label}. {betStatus(m, p, now, config)}.</li>)}</ul>
             : <p role="status">{betsLoaded ? 'You have not placed a bet yet.' : betsError ?? 'Loading your bets…'}</p>}
+        </section>
+      )}
+      {past.length > 0 && (
+        <section aria-labelledby="past-title">
+          <h2 id="past-title">Past markets</h2>
+          <ul>{past.slice(0, 12).map(m => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>, ended {when(m.endTs)}. {result(m, now, config.toleranceS)}.</li>)}</ul>
+          <p>Open a market to see its price proofs and check the result yourself.</p>
         </section>
       )}
     </>

@@ -53,6 +53,28 @@ export function collectable(m: Market, p: Position): { kind: 'claim' | 'refund';
   return { kind: 'claim', amount: share(m, p, BigInt(m.feePaid)) };
 }
 
+/** What a bet pays back if its side wins, including the stake, once `add` more is placed. Undefined if the other side is empty. */
+export function previewPayout(m: Market, side: 0 | 1, already: bigint, add: bigint, feeBps: number): bigint | undefined {
+  const a = BigInt(m.poolA) + (side === 0 ? add : 0n), b = BigInt(m.poolB) + (side === 1 ? add : 0n);
+  if (!a || !b) return undefined;
+  return share({ ...m, poolA: String(a), poolB: String(b) }, { marketId: m.id, side, amount: String(already + add), claimed: false }, ((a + b) * BigInt(feeBps)) / 10_000n);
+}
+
+/** How a finished or running past market came out, in words. */
+export function result(m: Market, now: number, toleranceS: number): string {
+  const at = phase(m, now, toleranceS);
+  if (at === 'voided') return 'Voided. Everyone was refunded';
+  if (at !== 'settled') return PHASE_TEXT[at];
+  const r = [Number(m.rA) / 1e18, Number(m.rB) / 1e18];
+  return `${m.winner === 0 ? m.a.label : m.b.label} won, ${percent(r[m.winner])} vs ${percent(r[1 - m.winner])}`;
+}
+
+/** "11 Dec, 15:00 UTC" */
+export const when = (ts: number): string => {
+  const d = new Date(ts * 1000);
+  return `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}, ${d.toISOString().slice(11, 16)} UTC`;
+};
+
 /** A position's part of the whole pool, after the fee, if its side wins. */
 function share(m: Market, p: Position, fee: bigint): bigint {
   const a = BigInt(m.poolA), b = BigInt(m.poolB);

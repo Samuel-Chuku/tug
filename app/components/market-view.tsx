@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
-import { collectable, countdown, parseUsdc, payoutPerUsdc, percent, phase, PHASE_TEXT, returns, stakeProblem, usdc } from '../lib/market.ts';
+import { collectable, countdown, parseUsdc, payoutPerUsdc, previewPayout, percent, phase, PHASE_TEXT, returns, stakeProblem, usdc } from '../lib/market.ts';
 import type { Prices, Snapshot } from '../lib/server.ts';
 import { claimIx, createAtaIx, enterIx, refundIx, type Config, type Market, type Position } from '../lib/tug.ts';
 import { Attribution, solscan, TxStatus } from './bits.tsx';
@@ -58,7 +58,8 @@ export function MarketView({ market: m, config, position, onChange, detail }: Pr
 function EnterForm({ market: m, config, position, onChange }: Props) {
   const { publicKey } = useWallet(), { balance, reload } = useUsdc(), { state, send, busy } = useSend();
   const [side, setSide] = useState<0 | 1>(position?.side ?? 0), [amount, setAmount] = useState(''), [problem, setProblem] = useState<string>();
-  const pick = position?.side ?? side;
+  const pick = position?.side ?? side, typed = parseUsdc(amount), already = BigInt(position?.amount ?? 0);
+  const back = typed ? previewPayout(m, pick, already, typed, config.feeBps) : undefined, label = (n: number) => (n === 0 ? m.a.label : m.b.label);
   if (config.paused) return <p>New bets are paused.</p>;
   if (!publicKey) return <p>Connect a wallet to bet.</p>;
   return (
@@ -77,6 +78,7 @@ function EnterForm({ market: m, config, position, onChange }: Props) {
         <label>Amount in USDC <input inputMode="decimal" autoComplete="off" value={amount} aria-invalid={!!problem} aria-describedby={`help-${m.id}`} onChange={e => { setAmount(e.target.value); setProblem(undefined); }} /></label>
         <button type="submit">{busy ? 'Working…' : position ? 'Add to your bet' : 'Place bet'}</button>
       </fieldset>
+      {typed !== undefined && typed > 0n && !problem && <p>{back !== undefined ? `If ${label(pick)} wins, you get about ${usdc(back)} USDC back${already ? ' for your whole bet' : ''}, at current pools. This changes as others bet.` : `If nobody bets on ${label(1 - pick)}, everyone is refunded.`}</p>}
       <p id={`help-${m.id}`} role={problem ? 'alert' : undefined}>{problem ?? (balance === undefined ? '' : `You have ${usdc(balance)} devnet USDC.`)}</p>
       <TxStatus state={state} done="Your bet is in." />
     </form>

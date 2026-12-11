@@ -23,13 +23,14 @@ async function call(url: string, method: string, params: unknown[]): Promise<any
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(30_000),
   });
+  if (r.status === 429) throw new Error('rpc rate limit');
   const j: any = await r.json().catch(() => { throw new Error(`rpc http ${r.status}`); });
   if (j.error) throw new ChainError(`${method}: ${j.error.message}`, j.error.data?.logs ?? []);
   return j.result;
 }
 
 /** Helius first, three times; then the public endpoint once. Program errors are never retried. */
-async function rpc(method: string, ...params: unknown[]): Promise<any> {
+export async function rpc(method: string, ...params: unknown[]): Promise<any> {
   for (let i = 0; i < 3; i++) {
     try {
       return await call(env.rpcUrl(), method, params);

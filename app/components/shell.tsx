@@ -5,14 +5,14 @@ import { usePathname } from 'next/navigation';
 import { WalletButton } from './wallet.tsx';
 
 export function TopBar() {
-  const home = usePathname() === '/';
+  const path = usePathname(), here = (p: string) => (path === p ? 'page' as const : undefined);
   return (
     <header className="tg-top">
       <Link href="/" className="tg-wordmark" aria-label="Tug home">TUG <i aria-hidden="true" /></Link>
       <nav className="tg-nav" aria-label="Main">
-        <Link href="/" aria-current={home ? 'page' : undefined}>Today</Link>
-        <Link href="/#past-markets">Past markets</Link>
-        <Link href="/#how-it-works">How it works</Link>
+        <Link href="/" aria-current={here('/')}>Today</Link>
+        <Link href="/markets" aria-current={here('/markets')}>Past markets</Link>
+        <Link href="/how-it-works" aria-current={here('/how-it-works')}>How it works</Link>
       </nav>
       <div className="tg-top-right"><ThemeControl /><WalletButton /></div>
     </header>

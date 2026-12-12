@@ -15,12 +15,15 @@ import { Badge, Card, Chip, ProofPill } from './ui.tsx';
 const won = (m: Market) => (m.state === 1 || m.state === 3) && m.winner !== 255;
 const voided = (m: Market) => m.state === 2 || (m.state === 3 && m.winner === 255);
 
-export function PastMarketsCard({ past, config, now, positions }: { past: Market[]; config: Config; now: number; positions: Position[] }) {
-  const [open, setOpen] = useState<string>(), [mine, setMine] = useState(false);
-  const rows = (mine ? past.filter(m => positions.some(p => p.marketId === m.id)) : past).slice(0, 12);
+/** `full` is the /markets page: every market, 12 per page. Home shows the latest 6 and links there. */
+export function PastMarketsCard({ past, config, now, positions, full }: { past: Market[]; config: Config; now: number; positions: Position[]; full?: boolean }) {
+  const [open, setOpen] = useState<string>(), [mine, setMine] = useState(false), [page, setPage] = useState(0);
+  const all = mine ? past.filter(m => positions.some(p => p.marketId === m.id)) : past, per = full ? 12 : 6, pages = Math.max(1, Math.ceil(all.length / per));
+  const at = Math.min(page, pages - 1), rows = all.slice(at * per, at * per + per);
+  const pick = (v: boolean) => { setMine(v); setPage(0); };
   return (
     <Card icon="flag" title="Past markets" id="past-markets" sub="Every result was settled from proven CoinGecko prices. Open a row to see how it played out."
-      right={<div className="tg-seg" role="group" aria-label="Which markets">{[['ALL', false], ['YOUR MARKETS', true]].map(([l, v]) => <button key={String(l)} type="button" aria-pressed={mine === v} onClick={() => setMine(v as boolean)}>{l}</button>)}</div>}>
+      right={<div className="tg-seg" role="group" aria-label="Which markets">{[['ALL', false], ['YOUR MARKETS', true]].map(([l, v]) => <button key={String(l)} type="button" aria-pressed={mine === v} onClick={() => pick(v as boolean)}>{l}</button>)}</div>}>
       {rows.length === 0 ? (
         <div className="tg-well tg-empty"><b>{mine ? 'None of your markets have finished yet' : 'No settled markets yet'}</b><p>{mine ? 'Markets you bet on appear here once betting closes.' : 'The first proven result will appear here.'}</p></div>
       ) : (
@@ -44,6 +47,13 @@ export function PastMarketsCard({ past, config, now, positions }: { past: Market
           })}
         </div>
       )}
+      {full && all.length > per && (
+        <div className="tg-spread tg-past-foot">
+          <span className="tg-note tg-mono">{at * per + 1}–{Math.min(all.length, at * per + per)} of {all.length}</span>
+          <span className="tg-row"><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={at === 0} onClick={() => { setPage(at - 1); setOpen(undefined); }}>Previous</button><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={at >= pages - 1} onClick={() => { setPage(at + 1); setOpen(undefined); }}>Next</button></span>
+        </div>
+      )}
+      {!full && all.length > per && <Link className="tg-btn tg-btn-2 tg-btn-sm tg-past-all" href="/markets">See all {all.length} past markets</Link>}
     </Card>
   );
 }

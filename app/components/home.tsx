@@ -97,3 +97,16 @@ export function BetsPage() {
   if (!tug.connected) return <Card icon="list" title="Your bets"><div className="tg-well tg-empty"><b>Connect a wallet</b><p>Your bets on every market appear here once your wallet is connected.</p></div></Card>;
   return <YourBetsCard markets={tug.data.markets} positions={tug.positions} config={tug.data.config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} />;
 }
+
+/** Every finished market, for /markets. */
+export function MarketsPage() {
+  const tug = useTug(), now = useNow();
+  if (!tug.data || !now) return <Loading error={tug.error} />;
+  const { open, live, past } = arrange(tug.data.markets, now);
+  return (
+    <>
+      <StatTiles markets={tug.data.markets} live={live} open={open} now={now} />
+      <PastMarketsCard past={past} config={tug.data.config} now={now} positions={tug.positions} full />
+    </>
+  );
+}

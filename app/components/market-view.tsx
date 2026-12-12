@@ -85,6 +85,7 @@ export function HowItWorksCard({ config }: { config?: Config }) {
   return (
     <Card order={6} icon="flag" title="How it works" id="how-it-works">
       <ol className="tg-list tg-how">{rows.map(([t, d], i) => <li key={t}><span className="tg-num-box">{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
+      <Link className="tg-btn tg-btn-2 tg-btn-sm tg-how-more" href="/how-it-works">Read the full guide →</Link>
     </Card>
   );
 }

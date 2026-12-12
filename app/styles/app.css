@@ -431,3 +431,32 @@ a.tg-stat:hover { border-color: var(--tg-line); }
 .tg-stat-v { display: block; font-weight: 700; font-stretch: 118%; font-size: var(--tg-text-24); letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tg-stat-l { display: block; font-size: 13px; color: var(--tg-ink-2); }
 @media (max-width: 479px) { .tg-stat { padding: var(--tg-s-3); gap: var(--tg-s-2); } .tg-stat .tg-tile { display: none; } .tg-stat-v { font-size: var(--tg-text-20); } }
+
+/* ---- dedicated pages: past markets footer, how-it-works guide ---- */
+.tg-past-foot { margin-top: var(--tg-s-3); align-items: center; }
+.tg-past-all, .tg-how-more { margin-top: var(--tg-s-4); }
+.tg-guide-head { display: grid; gap: var(--tg-s-2); max-width: 760px; padding: var(--tg-s-4) 0 var(--tg-s-2); }
+.tg-guide-head h1 { font-size: var(--tg-text-40); line-height: var(--tg-leading-tight); font-weight: 750; font-stretch: var(--tg-semiwide); letter-spacing: -0.01em; }
+.tg-guide-head p { font-size: var(--tg-text-16); line-height: var(--tg-leading-body); color: var(--tg-ink-2); }
+.tg-guide { display: grid; gap: var(--tg-s-4); align-items: start; }
+@media (min-width: 1024px) { .tg-guide { grid-template-columns: 260px minmax(0, 880px); } }
+.tg-toc { display: grid; gap: var(--tg-s-2); }
+@media (min-width: 1024px) { .tg-toc { position: sticky; top: var(--tg-s-6); } }
+@media (max-width: 1023px) { .tg-toc { display: none; } }
+.tg-toc ol { list-style: none; padding: 0; display: grid; gap: var(--tg-s-1); }
+.tg-toc a { display: flex; gap: var(--tg-s-3); align-items: baseline; padding: var(--tg-s-2) var(--tg-s-3); border-radius: var(--tg-r-control); color: var(--tg-ink-2); text-decoration: none; font-size: var(--tg-text-14); }
+.tg-toc a:hover { color: var(--tg-ink); background: var(--tg-card-sunk); }
+.tg-toc .tg-mono { font-size: var(--tg-text-12); color: var(--tg-ink-3); }
+.tg-guide [id] { scroll-margin-top: var(--tg-s-6); }
+.tg-prose { display: grid; gap: var(--tg-s-3); font-size: 15px; line-height: var(--tg-leading-body); color: var(--tg-ink-2); max-width: 760px; }
+.tg-prose b { color: var(--tg-ink); font-weight: 650; }
+.tg-prose ul { padding-left: var(--tg-s-5); display: grid; gap: var(--tg-s-2); }
+.tg-prose .tg-link { color: var(--tg-ink); font-weight: 500; }
+.tg-prose .tg-link svg { margin-left: 2px; vertical-align: -1px; }
+.tg-prose code { font-size: 13px; background: var(--tg-card-sunk); padding: 2px 6px; border-radius: var(--tg-r-chip); color: var(--tg-ink); white-space: nowrap; }
+.tg-steps { list-style: none; padding: 0; display: grid; gap: var(--tg-s-3); counter-reset: step; }
+.tg-steps li { counter-increment: step; position: relative; padding-left: 40px; min-height: 28px; padding-top: 2px; }
+.tg-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 7px; background: var(--tg-band); color: var(--tg-band-ink); font-family: var(--tg-font-mono); font-weight: 600; font-size: 13px; display: grid; place-items: center; }
+.tg-eq { font-size: 14px; color: var(--tg-ink); overflow-x: auto; white-space: nowrap; }
+.tg-duels { list-style: none; padding: 0 !important; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--tg-s-2) var(--tg-s-4) !important; }
+.tg-duels li { padding: var(--tg-s-2) var(--tg-s-3); border-radius: var(--tg-r-control); background: var(--tg-card-sunk); color: var(--tg-ink); font-size: var(--tg-text-14); }

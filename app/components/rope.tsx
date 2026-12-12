@@ -29,7 +29,7 @@ export function StateChips({ m, at, now }: { m: Market; at: Phase; now: number }
   );
 }
 
-export function RopeCard({ m, config, now, prices, proofs, title }: { m: Market; config: Config; now: number; prices?: Prices; proofs?: Proofs; title: string }) {
+export function RopeCard({ m, config, now, prices, proofs, title, pricesError }: { m: Market; config: Config; now: number; prices?: Prices; proofs?: Proofs; title: string; pricesError?: string }) {
   const at = phase(m, now, config.toleranceS), usd = Object.fromEntries(Object.values(prices?.coins ?? {}).map(c => [c.id, c.usd]));
   const r = rope(m, now, config.toleranceS, usd);
   return (
@@ -37,9 +37,9 @@ export function RopeCard({ m, config, now, prices, proofs, title }: { m: Market;
       <Scoreboard m={m} at={at} prices={prices} />
       <RopeZone m={m} at={at} r={r} />
       <Ticks />
-      <Note m={m} at={at} r={r} now={now} prices={prices} proofs={proofs} />
+      <Note m={m} at={at} r={r} now={now} prices={prices} proofs={proofs} pricesError={pricesError} />
       <hr className="tg-hair" />
-      <PoolSplit m={m} />
+      <PoolSplit m={m} closed={at !== 'open'} />
     </Card>
   );
 }
@@ -101,6 +101,7 @@ function RopeZone({ m, at, r }: { m: Market; at: Phase; r: ReturnType<typeof rop
   const pennant = r.slack ? null : at === 'open' ? <b className="tg-pen-open">OPEN</b>
     : proving ? <b className="tg-pen-proving">PROVING</b>
     : settled ? <b className="tg-pen-proven">{name(m, m.winner)} wins by {gapText}</b>
+    : r.gap === undefined ? <b className="tg-pen-est">WAITING FOR PRICES</b>
     : r.tie ? <b className="tg-pen-est">TIE</b>
     : <b className="tg-pen-est">{r.ahead === 0 ? 'A' : 'B'} +{gapText}{frozen ? ' · EST' : ''}</b>;
   const penLeft = settled ? Math.min(Math.max(X, 110), w - 110) : Math.min(Math.max(X, 60), w - 60);
@@ -148,11 +149,12 @@ function Ticks() {
   return <div className="tg-ticks" aria-hidden="true">{marks.map(([t, l]) => <span key={t} style={{ left: `${50 + t * 46}%` }}>{l}</span>)}</div>;
 }
 
-function Note({ m, at, r, now, prices, proofs }: { m: Market; at: Phase; r: ReturnType<typeof rope>; now: number; prices?: Prices; proofs?: Proofs }) {
+function Note({ m, at, r, now, prices, proofs, pricesError }: { m: Market; at: Phase; r: ReturnType<typeof rope>; now: number; prices?: Prices; proofs?: Proofs; pricesError?: string }) {
   const close = proofs?.snapshots.find(s => s.kind === 'close'), done = proofs?.settlement;
   let left, right;
   if (at === 'open') left = `Bets close at ${hhmm(m.lockTs)}. Returns are measured from then.`;
   else if (at === 'locked') left = 'Starting prices being proven.';
+  else if (at === 'live' && r.gap === undefined) left = pricesError ? 'Current prices didn\'t load, so there is no estimate right now. Retrying in a minute. Nothing about the result is affected.' : 'Loading current prices…';
   else if (at === 'live') { left = <>Estimate from current prices · <Attribution /></>; right = prices && <span className="tg-faint">Updated {Math.max(1, Math.round(now - prices.at / 1000))}s ago</span>; }
   else if (at === 'ended' || at === 'settling') left = m.closeTs ? 'Final prices proven. Settling shortly.' : 'Final prices being proven. This position is an estimate.';
   else if (at === 'settled') { left = `Proven result. Final prices proven at ${hms(m.closeTs)}.`; right = done ? <ProofPill tx={done.tx} /> : close ? <ProofPill tx={close.tx} label="Final prices proven" /> : undefined; }
@@ -160,7 +162,7 @@ function Note({ m, at, r, now, prices, proofs }: { m: Market; at: Phase; r: Retu
   return <div className="tg-rope-note"><span>{left}</span>{right}<span className="tg-sr">{r.text}</span></div>;
 }
 
-export function PoolSplit({ m }: { m: Market }) {
+export function PoolSplit({ m, closed }: { m: Market; closed?: boolean }) {
   const a = BigInt(m.poolA), b = BigInt(m.poolB), sa = BigInt(m.seedA ?? 0), sb = BigInt(m.seedB ?? 0), total = a + b;
   const pct = (x: bigint) => (total ? Math.round(Number((x * 1000n) / total) / 10) : 0);
   const seg = (x: bigint, cls: string) => (x > 0n ? <i className={cls} style={{ flex: `${Number(x)} 0 0` }} /> : null);
@@ -177,7 +179,7 @@ export function PoolSplit({ m }: { m: Market }) {
         <span className="tg-row"><span className="tg-hatch-sq" aria-hidden="true" /> team starter bets</span>
         <span><b>{pct(b)}%</b> · {usdc(b)} USDC · {m.betsB} {m.betsB === 1 ? 'bet' : 'bets'}</span>
       </div>
-      {(!a || !b) && m.state === 0 && <p className="tg-note">No bets on {name(m, a ? 1 : 0)} yet. If it stays empty, the market refunds.</p>}
+      {(!a || !b) && m.state === 0 && <p className="tg-note">{closed ? `Nobody bet on ${name(m, a ? 1 : 0)}, so this market is refunded in full.` : `No bets on ${name(m, a ? 1 : 0)} yet. If it stays empty, the market refunds.`}</p>}
     </div>
   );
 }

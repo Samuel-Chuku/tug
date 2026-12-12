@@ -29,7 +29,8 @@ export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs
           : step(m.state === 0 && at !== 'refunding' ? 'pending' : 'void', 'Starting prices', m.state === 0 && at !== 'refunding' ? 'Being proven.' : 'Never taken.')}
         {m.closeTs ? step(close ? 'proven' : '', 'Final prices proven', close ? `Signed by attestor ${close.attestor.slice(0, 8)}…${close.attestor.slice(-4)}.` : 'Recorded on Solana.', m.closeTs, close?.tx)
           : m.openTs ? step(m.state === 0 ? 'pending' : 'void', 'Final prices', m.state === 0 ? `Taken after ${hhmm(m.endTs)}.` : 'Never taken.') : null}
-        {m.state === 0 ? step('pending', 'Settlement', 'Anyone can settle once the final prices are in.')
+        {m.state === 0 && at === 'refunding' ? step('void', 'Refund', 'One side had no bets. The market is voided 2 hours after lock, then every bet can be refunded.')
+          : m.state === 0 ? step('pending', 'Settlement', 'Anyone can settle once the final prices are in.')
           : m.state === 2 || (m.state === 3 && m.winner === 255) ? step('void', 'Voided', 'Everyone gets a refund.', undefined, proofs?.settlement?.tx)
           : step('proven', `Settled: ${m.winner === 0 ? m.a.label : m.b.label} wins`, `${percent(Number(m.rA) / 1e18)} vs ${percent(Number(m.rB) / 1e18)}.`, undefined, proofs?.settlement?.tx)}
       </ol>

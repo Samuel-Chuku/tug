@@ -45,7 +45,7 @@ export function Home() {
       <StatTiles markets={markets} live={live} open={open} now={now} />
       <div className="tg-grid">
         <div className="tg-col">
-          {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />
+          {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />
             : <Card icon="rope" title="Today's tug"><div className="tg-well tg-empty"><b>No market yet</b><p>The next market opens soon.</p></div></Card>}
           {shown && <RaceCard m={shown} race={race.data} error={race.error} proofs={proofs.data} now={now} />}
           {shown && <LineupCard m={shown} prices={prices.data} race={race.data} error={prices.error} />}
@@ -75,7 +75,7 @@ export function MarketPage({ id }: { id: string }) {
           <CollectButton m={m} position={p} onChange={tug.refresh} />
         </Card>
       )}
-      <RopeCard m={m} config={config} now={now} prices={prices.data} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
+      <RopeCard m={m} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
       <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
       <div id="verify"><VerifyCard m={m} proofs={proofs.data} /></div>

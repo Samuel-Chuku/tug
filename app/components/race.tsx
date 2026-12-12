@@ -123,7 +123,7 @@ export function RacePlot({ m, race, error, proofs, now, height }: { m: Market; r
       </div>
       <div className="tg-sr"><table><caption>Race chart values</caption><thead><tr><th>Time (UTC)</th><th>{m.a.label}</th><th>{m.b.label}</th></tr></thead>
         <tbody>{pts.map(p => <tr key={p.t}><td>{hm(p.t)}</td><td>{percent(p.a)}</td><td>{percent(p.b)}</td></tr>)}</tbody></table></div>
-      <p className="tg-note">{pts.length === 0 && !error ? (m.openTs ? 'Loading the race…' : 'The race starts when the starting prices are proven, just after betting closes. ') : ''}Estimate from CoinGecko prices every 5 minutes. Only the start and finish are proven. <Attribution /></p>
+      <p className="tg-note">{pts.length === 0 && !error ? (m.openTs ? 'Loading the race…' : (m.poolA === '0' || m.poolB === '0') && now >= m.lockTs ? 'No race: one side had no bets, so no prices are taken and every bet is refunded. ' : m.state !== 0 ? 'No race: the starting prices never arrived, so every bet is refunded. ' : 'The race starts when the starting prices are proven, just after betting closes. ') : ''}Estimate from CoinGecko prices every 5 minutes. Only the start and finish are proven. <Attribution /></p>
     </div>
   );
 }

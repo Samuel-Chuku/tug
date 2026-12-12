@@ -88,11 +88,18 @@ export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
     try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(true); } catch { setCopied(false); }
   };
 
-  if (!m.openTs && m.state === 0) return (
-    <Card icon="seal" title="Verify this result" sub="Available once the starting prices are proven.">
-      <div className="tg-well tg-empty"><b>Nothing to check yet</b><p>The starting prices are proven just after betting closes.</p></div>
-    </Card>
-  );
+  if (!m.openTs) {
+    // No starting prices: either not taken yet, or never will be (one side empty, or the proof never came).
+    const empty = m.poolA === '0' || m.poolB === '0', waiting = m.state === 0 && !empty;
+    return (
+      <Card icon="seal" title="Verify this result" sub={waiting ? 'Available once the starting prices are proven.' : 'There are no prices to check for this market.'}>
+        <div className="tg-well tg-empty">
+          <b>{waiting ? 'Nothing to check yet' : 'Nothing to check'}</b>
+          <p>{waiting ? 'The starting prices are proven just after betting closes.' : empty ? 'One side had no bets, so no prices were taken. Every bet is refunded in full.' : 'The starting prices never arrived in time, so the market was voided. Every bet is refunded in full.'}</p>
+        </div>
+      </Card>
+    );
+  }
 
   const total = result?.checks.length ?? 0, done = !!result && shown >= total, bad = result?.checks.filter(c => !c.ok).length ?? 0;
   const winner = m.state === 1 || (m.state === 3 && m.winner !== 255) ? (m.winner === 0 ? m.a.label : m.b.label) : undefined;

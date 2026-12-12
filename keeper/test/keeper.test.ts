@@ -17,7 +17,7 @@ import { DUELS } from '../src/duels.ts';
 import { outcome } from '../src/lib/chain.ts';
 import { makeSeeder, starterStake, type SeedDeps } from '../src/seeder.ts';
 
-const S1 = onchain.S1, IDS: string[] = S1.ids;
+const IDS: string[] = onchain.SAMPLE_IDS;
 const at = (iso: string) => Date.parse(iso) / 1000;
 const LOCK = at('2026-12-13T12:00:00Z');
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
@@ -30,8 +30,8 @@ const CFG = { toleranceS: 900, voidGraceS: 7200, attestors: [], treasury: '' };
 // ---- matching the program and the real proof
 
 test('the request string matches the real proof byte for byte', () => {
-  assert.equal(tug.priceParameters([...IDS].reverse()), S1.proof.claimData.parameters);
-  assert.equal('0x' + tug.paramsHash(IDS), onchain.paramsHash(S1.proof.claimData.parameters));
+  assert.equal(tug.priceParameters([...IDS].reverse()), onchain.sampleParameters());
+  assert.equal('0x' + tug.paramsHash(IDS), onchain.paramsHash(onchain.sampleParameters()));
 });
 
 test('instructions and addresses match the on-chain tests', async () => {
@@ -52,10 +52,11 @@ test('instructions and addresses match the on-chain tests', async () => {
   same(await tug.claimIx(k, m), onchain.claimIx(k, m, vault, await onchain.positionPda(m, s), ata));
   same(await tug.refundIx(k, m), onchain.refundIx(k, m, vault, await onchain.positionPda(m, s), ata));
   same(await tug.enterIx(k, m, 1, 5n), onchain.enterIx(k, config, m, vault, await onchain.positionPda(m, s), ata, 1, 5));
-  assert.deepEqual(tug.encodeClaim(onchain.s1Claim()), onchain.encodeClaim(onchain.s1Claim()));
+  const claim = { ...onchain.baseClaim(), context: onchain.context({ body: '{}' }), signature: '0x' + '1b'.repeat(65) };
+  assert.deepEqual(tug.encodeClaim(claim), onchain.encodeClaim(claim));
   const params = { feeBps: 200, reward: 1, tolerance: 900, grace: 7200, min: 1, max: 2, short: true };
-  const mine = await tug.initConfigIx(k, { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params });
-  same(mine, onchain.initConfigIx(k, config, tug.USDC, await onchain.programDataPda(), { keeper: s, treasury: s, attestors: [onchain.S1_ATTESTOR], params }));
+  const mine = await tug.initConfigIx(k, { keeper: s, treasury: s, attestors: [onchain.SAMPLE_ATTESTOR], params });
+  same(mine, onchain.initConfigIx(k, config, tug.USDC, await onchain.programDataPda(), { keeper: s, treasury: s, attestors: [onchain.SAMPLE_ATTESTOR], params }));
   same(await tug.setParamsIx(k, params), onchain.setParamsIx(k, config, params));
 });
 
@@ -64,8 +65,8 @@ test('accounts decode correctly', async () => {
   const m = tug.decodeMarket('x' as Address, onchain.marketData({ id: 9, lockTs: 100, endTs: 200, ids: IDS, paramsHash: '0x' + 'ab'.repeat(32), bump: 1 }));
   assert.deepEqual([m.id, m.state, m.lockTs, m.endTs, m.openTs, m.closeTs, m.claimsLeft, m.paramsHash], [9n, 0, 100, 200, 0, 0, 0, 'ab'.repeat(32)]);
   assert.deepEqual([...m.a.ids, ...m.b.ids], IDS); assert.deepEqual(m.b.weights, Array(10).fill(1000));
-  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.S1_ATTESTOR], bump: 3 }));
-  assert.deepEqual([c.keeper, c.attestors, c.toleranceS, c.voidGraceS, c.paused], [k, [onchain.S1_ATTESTOR], 900, 7200, false]);
+  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.SAMPLE_ATTESTOR], bump: 3 }));
+  assert.deepEqual([c.keeper, c.attestors, c.toleranceS, c.voidGraceS, c.paused], [k, [onchain.SAMPLE_ATTESTOR], 900, 7200, false]);
   assert.deepEqual(c.params, { feeBps: 200, reward: 250_000, tolerance: 900, grace: 7200, min: 1, max: 1e9, short: true });
 });
 
@@ -192,7 +193,9 @@ test('settle keeps retrying, with growing gaps', async () => {
 });
 
 test('a proof for other coins, another time or another attestor is refused locally', async () => {
-  const p: Proof = S1.proof, ts = p.claimData.timestampS, w = { from: ts - 10, to: ts + 890 }, known = [onchain.S1_ATTESTOR];
+  // These refusals all come before the signature check, so a made-up proof shows them.
+  const b = onchain.baseClaim(), p: Proof = { claimData: { ...b, context: onchain.context({ body: '{}' }), identifier: '0x00' }, signatures: ['0x00'], witnesses: [{ id: onchain.SAMPLE_ATTESTOR, url: '' }] };
+  const ts = p.claimData.timestampS, w = { from: ts - 10, to: ts + 890 }, known = [onchain.SAMPLE_ATTESTOR];
   await assert.rejects(checkProof(p, [...IDS.slice(1), 'pepe'], w, known), /different request/);
   await assert.rejects(checkProof(p, IDS, { from: ts + 1, to: ts + 901 }, known), /timestamp is -1 s/);
   await assert.rejects(checkProof(p, IDS, w, ['0x' + '1'.repeat(40)]), /attestor/);

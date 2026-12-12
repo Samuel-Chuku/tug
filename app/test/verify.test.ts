@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 // @ts-ignore
 import * as onchain from '../../tests/lib.mjs';
+import { realProof, realProofError } from '../../tests/real-proof.mjs';
 import * as cli from '../../keeper/src/lib/verify.ts';
 import { decodeClaim as cliDecode, replay as cliReplay } from '../../keeper/src/lib/history.ts';
 import { encodeClaim, paramsHash, priceParameters as cliParameters } from '../../keeper/src/lib/tug.ts';
 import * as web from '../lib/verify.ts';
 
 const { Wallet } = createRequire(new URL('../../tests/lib.mjs', import.meta.url))('ethers');
-const attestor = Wallet.createRandom(), KNOWN = attestor.address.toLowerCase(), IDS: string[] = onchain.S1.ids;
+const attestor = Wallet.createRandom(), KNOWN = attestor.address.toLowerCase(), IDS: string[] = onchain.SAMPLE_IDS;
 const LOCK = 1_800_000_000, END = LOCK + 21_600, ONE = 10n ** 18n;
 const split = (a: string, b: string) => [...Array(10).fill(a), ...Array(10).fill(b)];
 const claim = (p: string[], ts: number, over = {}, who = attestor) => onchain.sign({ provider: 'http', parameters: cliParameters(IDS), context: onchain.context({ body: '{' + IDS.map((id, i) => `"${id}":{"usd":${p[i]}}`).join(',') + '}' }), owner: '0x' + '1'.repeat(40), timestampS: ts, epoch: 1, ...over }, who);
@@ -45,18 +46,21 @@ test('verify checks are grouped into starting prices, final prices and result', 
   assert.deepEqual(web.groupChecks([{ ok: false, name: 'Voiding was right' }]).map(x => x.title), ['Result']);
 });
 
-test('the app reads the real proof the same way', () => {
-  const c = onchain.s1Claim();
-  assert.equal(web.recoverSigner(c), onchain.S1_ATTESTOR); assert.equal(web.priceParameters(IDS), c.parameters);
+test('the app reads the real proof the same way', async t => {
+  const r = await realProof();
+  if (!r) return t.skip(`devnet unreachable, so the real-proof check can't run (${realProofError})`);
+  const c = r.claim;
+  assert.equal(web.recoverSigner(c), onchain.SAMPLE_ATTESTOR); assert.equal(web.priceParameters(r.ids), c.parameters);
   assert.deepEqual(web.decodeClaim(encodeClaim(c)), c); assert.deepEqual(web.decodeClaim(encodeClaim(c)), cliDecode(encodeClaim(c)));
 });
 
 test('the app rebuilds proofs from transactions the same way', async () => {
-  const bytes = encodeClaim(onchain.s1Claim()), P = onchain.PROGRAM, k: any = { address: P }, buf: any = 'BUF';
+  const claim = { ...onchain.baseClaim(), context: onchain.context({ body: '{' + IDS.map((id, i) => `"${id}":{"usd":${i + 1}.25}`).join(',') + '}' }), signature: '0x' + '1b'.repeat(65) };
+  const bytes = encodeClaim(claim), P = onchain.PROGRAM, k: any = { address: P }, buf: any = 'BUF';
   const call = (ix: any) => ({ program: P as string, accounts: ix.accounts.map((a: any) => a.address as string), data: Buffer.from(ix.data) });
   const txs = [
     { sig: '1', time: 1, calls: [call(onchain.initBufferIx(k, P, P, buf, 0, bytes.length))] }, { sig: '2', time: 2, calls: [call(onchain.writeBufferIx(k, P, buf, 0, bytes.subarray(0, 900)))] },
     { sig: '3', time: 3, calls: [call(onchain.writeBufferIx(k, P, buf, 900, bytes.subarray(900)))] }, { sig: '4', time: 4, calls: [call(onchain.submitIx(k, P, P, buf, 0))] },
   ];
-  const r = web.replay(txs, buf); assert.equal(r.length, 1); assert.deepEqual(r, cliReplay(txs, buf)); assert.deepEqual(r[0].claim, onchain.s1Claim());
+  const r = web.replay(txs, buf); assert.equal(r.length, 1); assert.deepEqual(r, cliReplay(txs, buf)); assert.deepEqual(r[0].claim, claim);
 });

@@ -5,8 +5,16 @@ import { keccak256, toUtf8Bytes } from 'ethers';
 import { AccountRole, address, getAddressEncoder, getProgramDerivedAddress } from '@solana/kit';
 
 export const PROGRAM = address(fs.readFileSync(new URL('../programs/tug/src/lib.rs', import.meta.url), 'utf8').match(/declare_id!\("(.+?)"\)/)[1]);
-export const S1 = JSON.parse(fs.readFileSync(new URL('../programs/tug/fixtures/s1-proof.json', import.meta.url)));
-export const S1_ATTESTOR = S1.proof.witnesses[0].id;
+/** 20 coin ids for tests. Prices in tests are made up; a real proof comes from devnet (real-proof.mjs). */
+export const SAMPLE_IDS = ['ai16z', 'aixbt', 'arc', 'bonk', 'book-of-meme', 'cat-in-a-dogs-world', 'dogecoin', 'dogwifcoin', 'fartcoin', 'gigachad-2', 'goatseus-maximus', 'griffain', 'moo-deng', 'peanut-the-squirrel', 'popcat', 'pudgy-penguins', 'pump-fun', 'swarms', 'virtual-protocol', 'zerebro'];
+export const SAMPLE_TS = 1796991684;
+/** Reclaim's attestor address, the one the devnet program trusts. A public address, not a key. */
+export const SAMPLE_ATTESTOR = '0x244897572368eadf65bfbc5aec98d8e5443a9072';
+/** The request a market commits to, in the exact layout zkFetch signs (no prices in it). */
+export const sampleParameters = (ids = SAMPLE_IDS) => JSON.stringify({
+  url: `https://pro-api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&precision=full`, method: 'GET', headers: { accept: 'application/json' },
+  responseMatches: [{ value: '(?<body>\\{.*\\})', type: 'regex' }], responseRedactions: [{ regex: '(?<body>\\{.*\\})' }],
+});
 const SYSTEM = address('11111111111111111111111111111111');
 
 const disc = s => createHash('sha256').update(s).digest().subarray(0, 8);
@@ -55,7 +63,8 @@ export function readMarket(d) {
 }
 
 export const paramsHash = p => keccak256(toUtf8Bytes(p));
-export const s1Claim = () => { const c = S1.proof.claimData; return { provider: c.provider, parameters: c.parameters, context: c.context, owner: c.owner, timestampS: c.timestampS, epoch: c.epoch, signature: S1.proof.signatures[0] }; };
+/** An unsigned claim for the sample request at SAMPLE_TS. Sign it with sign(). */
+export const baseClaim = () => ({ provider: 'http', parameters: sampleParameters(), context: '', owner: '0x945caf963a09b1766f9b47b3fa5c5370dd65680e', timestampS: SAMPLE_TS, epoch: 1 });
 
 export async function sign(claim, wallet) {
   const id = keccak256(toUtf8Bytes(`${claim.provider}\n${claim.parameters}\n${claim.context}`));

@@ -4,13 +4,14 @@ import { createRequire } from 'node:module';
 import type { Address } from '@solana/kit';
 // @ts-ignore
 import * as onchain from '../../tests/lib.mjs';
+import { realProof, realProofError } from '../../tests/real-proof.mjs';
 import { decodeClaim, replay, type Tx } from '../src/lib/history.ts';
 import { PROGRAM, paramsHash, priceParameters, encodeClaim, type Claim, type Market } from '../src/lib/tug.ts';
 import { parseE18, pricesIn, recoverSigner, verifyMarket, type Input } from '../src/lib/verify.ts';
 
 const { Wallet } = createRequire(new URL('../../tests/lib.mjs', import.meta.url))('ethers');
 const attestor = Wallet.createRandom(), KNOWN = attestor.address.toLowerCase();
-const IDS: string[] = onchain.S1.ids, LOCK = 1_800_000_000, END = LOCK + 21_600, ONE = 10n ** 18n;
+const IDS: string[] = onchain.SAMPLE_IDS, LOCK = 1_800_000_000, END = LOCK + 21_600, ONE = 10n ** 18n;
 
 const bodyOf = (p: string[]) => '{' + IDS.map((id, i) => `"${id}":{"usd":${p[i]}}`).join(',') + '}';
 const claim = (prices: string[], ts: number, who = attestor, over: Partial<Claim> = {}): Promise<Claim> =>
@@ -32,11 +33,14 @@ async function good(close = split('1.2', '1.1'), over: Partial<Market> = {}): Pr
 const failures = (x: Input) => verifyMarket(x).checks.filter(c => !c.ok).map(c => c.name);
 const fails = (x: Input, name: RegExp) => assert.ok(failures(x).some(n => name.test(n)), `expected ${name} in ${JSON.stringify(failures(x))}`);
 
-test('the real proof: signer, prices and encoding all check out', () => {
-  const c: Claim = onchain.s1Claim();
-  assert.equal(recoverSigner(c), onchain.S1_ATTESTOR);
-  assert.notEqual(recoverSigner({ ...c, timestampS: c.timestampS + 1 }), onchain.S1_ATTESTOR);
-  assert.equal(pricesIn(c).size, 20); assert.equal(pricesIn(c).get('bonk'), '1.8677285857626415e-06');
+test('the real proof: signer, prices and encoding all check out', async t => {
+  const r = await realProof();
+  if (!r) return t.skip(`devnet unreachable, so the real-proof check can't run (${realProofError})`);
+  const c: Claim = r.claim;
+  assert.equal(recoverSigner(c), onchain.SAMPLE_ATTESTOR);
+  assert.notEqual(recoverSigner({ ...c, timestampS: c.timestampS + 1 }), onchain.SAMPLE_ATTESTOR);
+  const raw = Object.fromEntries([...r.bodyText.matchAll(/"([a-z0-9-]+)":\{"usd":([^}]+)\}/g)].map(([, id, p]) => [id, p]));
+  assert.equal(pricesIn(c).size, 20); for (const id of r.ids) assert.equal(pricesIn(c).get(id), raw[id], id);
   assert.deepEqual(decodeClaim(encodeClaim(c)), c);
 });
 

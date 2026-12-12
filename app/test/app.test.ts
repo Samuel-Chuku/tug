@@ -8,7 +8,7 @@ import bs58, { toKey } from '../lib/base58.ts';
 import * as tug from '../lib/tug.ts';
 import { arrange, betStatus, rope, ROPE_FULL, collectable, previewPayout, result, when, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
 
-const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
+const IDS: string[] = onchain.SAMPLE_IDS, E18 = '000000000000000000';
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
 const market = (o: Partial<tug.Market> = {}): tug.Market => ({
   id: '1', address: PublicKey.default.toBase58(), state: 0, lockTs: 1000, endTs: 22600, a: side(IDS.slice(0, 10)), b: side(IDS.slice(10)), paramsHash: '', openTs: 0, openPrices: Array(20).fill('0'), openSubmitter: '',
@@ -38,8 +38,8 @@ test('addresses and instructions match the on-chain tests', async () => {
 test('accounts and events decode', () => {
   const k = Keypair.generate().publicKey.toBase58(), m = tug.decodeMarket(k, onchain.marketData({ id: 9, lockTs: 100, endTs: 200, ids: IDS, paramsHash: '0x' + 'ab'.repeat(32), bump: 1 }));
   assert.deepEqual([m.id, m.state, m.lockTs, m.endTs, m.openTs, m.closeTs, m.poolA, m.rA], ['9', 0, 100, 200, 0, 0, '0', '0']); assert.deepEqual([...m.a.ids, ...m.b.ids], IDS);
-  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.S1_ATTESTOR], bump: 3 }));
-  assert.deepEqual(c, { feeBps: 200, minStake: '1', maxStake: '1000000000', toleranceS: 900, paused: false, attestors: [onchain.S1_ATTESTOR] });
+  const c = tug.decodeConfig(onchain.configData({ keeper: k, attestors: [onchain.SAMPLE_ATTESTOR], bump: 3 }));
+  assert.deepEqual(c, { feeBps: 200, minStake: '1', maxStake: '1000000000', toleranceS: 900, paused: false, attestors: [onchain.SAMPLE_ATTESTOR] });
   assert.equal(m.paramsHash, 'ab'.repeat(32));
   assert.throws(() => tug.decodeMarket(k, new Uint8Array(1800)), /not a market/); assert.throws(() => tug.decodeMarket(k, Uint8Array.from(tug.DISC['account:Market'])), /too short/);
   const ts = Buffer.alloc(8); ts.writeBigInt64LE(77n);

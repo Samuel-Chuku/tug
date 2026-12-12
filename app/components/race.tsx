@@ -24,10 +24,21 @@ function useWidth() {
 }
 
 
-export function RaceCard({ m, race, error, proofs, now }: { m: Market; race?: Race; error?: string; proofs?: Proofs; now: number }) {
+export function RaceCard(p: { m: Market; race?: Race; error?: string; proofs?: Proofs; now: number }) {
+  const settled = !!p.race?.final && p.m.state !== 0;
+  return (
+    <Card order={3} icon="chart" title="Race since lock" sub="Each basket's return since the starting prices, weighted as committed"
+      right={<><span className="tg-legend"><i className="tg-sw-a" />A<i className="tg-sw-b" />B<i className="tg-sw-proven" />Proven</span>{!settled && <Chip kind="est">EST</Chip>}</>}>
+      <RacePlot {...p} />
+    </Card>
+  );
+}
+
+/** The chart alone, also used small inside past-market rows. */
+export function RacePlot({ m, race, error, proofs, now, height }: { m: Market; race?: Race; error?: string; proofs?: Proofs; now: number; height?: number }) {
   const { ref, w } = useWidth(), uid = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number>();
-  const mobile = w > 0 && w < 560, H = mobile ? 200 : 280;
+  const mobile = w > 0 && w < 560, H = height ?? (mobile ? 200 : 280);
   const pts = race?.points ?? [], settled = !!race?.final && m.state !== 0, proving = !m.openTs && m.state === 0 && now >= m.lockTs;
   const [y0, y1] = yDomain(pts), iw = Math.max(1, w - PAD.l - PAD.r), ih = H - PAD.t - PAD.b;
   const x = (t: number) => PAD.l + ((t - m.lockTs) / (m.endTs - m.lockTs)) * iw;
@@ -54,8 +65,7 @@ export function RaceCard({ m, race, error, proofs, now }: { m: Market; race?: Ra
   const summary = pts.length ? `${m.a.label} ${percent(pts.at(-1)!.a)}, ${m.b.label} ${percent(pts.at(-1)!.b)} at ${hm(pts.at(-1)!.t)} UTC${settled ? ', proven final result' : ', estimate'}.` : 'No data yet.';
 
   return (
-    <Card order={3} icon="chart" title="Race since lock" sub="Each basket's return since the starting prices, weighted as committed"
-      right={<><span className="tg-legend"><i className="tg-sw-a" />A<i className="tg-sw-b" />B<i className="tg-sw-proven" />Proven</span>{!settled && <Chip kind="est">EST</Chip>}</>}>
+    <div>
       <div ref={ref} className="tg-race" style={{ height: H }}>
         {error && !race && <p className="tg-error" style={{ position: 'absolute', inset: 'auto 0 0 0' }}>The race chart didn&apos;t load. Retrying in 5 minutes. The rope above still shows the current estimate.</p>}
         {w > 0 && (
@@ -114,6 +124,6 @@ export function RaceCard({ m, race, error, proofs, now }: { m: Market; race?: Ra
       <div className="tg-sr"><table><caption>Race chart values</caption><thead><tr><th>Time (UTC)</th><th>{m.a.label}</th><th>{m.b.label}</th></tr></thead>
         <tbody>{pts.map(p => <tr key={p.t}><td>{hm(p.t)}</td><td>{percent(p.a)}</td><td>{percent(p.b)}</td></tr>)}</tbody></table></div>
       <p className="tg-note">{pts.length === 0 && !error ? (m.openTs ? 'Loading the race…' : 'The race starts when the starting prices are proven, just after betting closes. ') : ''}Estimate from CoinGecko prices every 5 minutes. Only the start and finish are proven. <Attribution /></p>
-    </Card>
+    </div>
   );
 }

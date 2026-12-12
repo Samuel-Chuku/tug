@@ -34,9 +34,9 @@ export function coinsOf(m: Market, n: 0 | 1, prices?: Prices, race?: Race): Coin
 
 type Tip = { c: Coin; x: number; y: number; r: number; n: 0 | 1 };
 
-function Pack({ coins, n, hot, setHot, loading, prices, onTip }: { coins: Coin[]; n: 0 | 1; hot?: string; setHot(id?: string): void; loading: boolean; prices?: Prices; onTip(t?: Tip): void }) {
+export function Pack({ coins, n, hot, setHot, loading, prices, onTip, height }: { coins: Coin[]; n: 0 | 1; hot?: string; setHot(id?: string): void; loading: boolean; prices?: Prices; onTip(t?: Tip): void; height?: number }) {
   const { ref, w } = useWidth(), uid = useId().replace(/:/g, ''), k = n === 0 ? 'a' : 'b';
-  const h = w > 0 && w < 360 ? 220 : 260;
+  const h = height ?? (w > 0 && w < 360 ? 220 : 260);
   const root = w > 0 ? pack<{ coin?: Coin; children?: { coin: Coin }[] }>().size([w, h]).padding(6)(
     hierarchy<{ coin?: Coin; children?: { coin: Coin }[] }>({ children: coins.map(coin => ({ coin })) }, d => d.children).sum(d => d.coin?.w ?? 0).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
   ) : undefined;

@@ -56,33 +56,6 @@ export function YourBetsCard({ markets, positions, config, now, onChange, loaded
   );
 }
 
-export function PastMarketsCard({ past, config, now }: { past: Market[]; config: Config; now: number }) {
-  return (
-    <Card icon="flag" title="Past markets" id="past-markets" sub="Every result was settled from proven CoinGecko prices. Open one to check it yourself.">
-      {past.length === 0 ? <div className="tg-well tg-empty"><b>No settled markets yet</b><p>The first proven result will appear here.</p></div> : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="tg-table">
-            <thead><tr><th className="tg-caps">Market</th><th className="tg-caps">Duel</th><th className="tg-caps">Returns</th><th className="tg-caps">Pool</th><th className="tg-caps">Result</th></tr></thead>
-            <tbody>{past.slice(0, 12).map(m => {
-              const won = (m.state === 1 || m.state === 3) && m.winner !== 255, gone = m.state === 2 || (m.state === 3 && m.winner === 255);
-              const w = (n: 0 | 1) => (won && m.winner !== n ? 'tg-faint' : '');
-              return (
-                <tr key={m.id}>
-                  <td className="tg-mono tg-small"><Link className="tg-link" href={`/m/${m.id}`}>#{m.id}</Link><br /><span className="tg-faint">{when(m.lockTs).replace(' UTC', '')}–{hhmm(m.endTs)}</span></td>
-                  <td><span className="tg-row" style={{ flexWrap: 'nowrap' }}><Badge side={0} /><span className={w(0)}>{m.a.label}</span><span className="tg-faint tg-small">vs</span><span className={w(1)}>{m.b.label}</span><Badge side={1} /></span></td>
-                  <td className="tg-mono">{m.closeTs ? `${percent(Number(m.rA) / 1e18)} / ${percent(Number(m.rB) / 1e18)}` : '·'}</td>
-                  <td className="tg-mono">{usdc(BigInt(m.poolA) + BigInt(m.poolB))}</td>
-                  <td>{won ? <span className="tg-row" style={{ justifyContent: 'flex-end' }}><Badge side={m.winner as 0 | 1} /><Link className="tg-link tg-small" href={`/m/${m.id}`}>Verify →</Link></span> : gone ? <Chip kind="void">Void</Chip> : <span className="tg-small tg-muted">{result(m, now, config.toleranceS)}</span>}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 export function HowItWorksCard({ config }: { config?: Config }) {
   const fee = config ? `${config.feeBps / 100}%` : '2%';
   const rows: [string, string][] = [

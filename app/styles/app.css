@@ -382,3 +382,25 @@ html[data-theme="dark"] .tg-tip { background: #1E2935; }
 .tg-check-link { color: var(--tg-ink-3); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; }
 .tg-check-link:hover { color: var(--tg-ink); background: var(--tg-card-sunk); }
 .tg-check-link .tg-ext { margin: 0; }
+
+/* ---------- 15. Past markets ---------- */
+.tg-past { display: grid; }
+.tg-past-row { display: grid; grid-template-columns: 44px minmax(150px, 1fr) minmax(260px, 2fr) 170px 90px 120px; align-items: center; gap: var(--tg-s-3); min-height: 56px; width: 100%; border: 0; border-bottom: var(--tg-border-hair) solid var(--tg-line); background: transparent; text-align: left; font-size: var(--tg-text-14); padding: var(--tg-s-2) 0; cursor: pointer; color: var(--tg-ink); }
+.tg-past-head { min-height: 36px; color: var(--tg-ink-3); cursor: default; padding: 0; }
+.tg-past-row > :last-child { justify-self: end; }
+.tg-past-row:hover:not(.tg-past-head) { background: var(--tg-card-sunk); }
+.tg-past-duel { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.tg-past-duel span:not(.tg-badge) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-past-result { display: inline-flex; align-items: center; gap: 6px; }
+.tg-chev { width: 28px; height: 28px; border-radius: 7px; border: var(--tg-border-hair) solid var(--tg-line); display: inline-grid; place-items: center; transition: background var(--tg-dur-fast); color: var(--tg-ink-2); margin-left: var(--tg-s-2); }
+.tg-past-item.is-open, .tg-past-item.is-open .tg-past-row { background: var(--tg-card-sunk); }
+.tg-past-item.is-open { border-radius: var(--tg-r-inner); }
+.tg-past-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--tg-dur-expand) var(--tg-ease); }
+.tg-past-item.is-open .tg-past-panel { grid-template-rows: 1fr; }
+.tg-past-panel > div { overflow: hidden; }
+.tg-past-grid { display: grid; gap: var(--tg-s-3); padding: var(--tg-s-3) var(--tg-s-3) var(--tg-s-4); }
+@media (min-width: 1100px) { .tg-past-grid { grid-template-columns: 1.25fr 1fr 1fr 260px; } }
+.tg-mini { background: var(--tg-card); border-radius: var(--tg-r-inner); padding: 14px; display: grid; gap: var(--tg-s-2); align-content: start; min-width: 0; }
+.tg-past-res { gap: var(--tg-s-3); }
+.tg-past-big { font-weight: 700; font-size: 22px; letter-spacing: -0.01em; line-height: var(--tg-leading-snug); }
+@media (max-width: 767px) { .tg-past-row { grid-template-columns: 44px minmax(0, 1fr) auto; } .tg-past-row > :nth-child(2), .tg-hide-sm { display: none; } }

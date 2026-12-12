@@ -8,7 +8,8 @@ import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
 import { LineupCard } from './lineup.tsx';
 import type { Bet } from '../lib/bets.ts';
-import { BettorsCard, HowItWorksCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import { BettorsCard, HowItWorksCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import { PastMarketsCard } from './past.tsx';
 import { RaceCard } from './race.tsx';
 import type { Race } from '../lib/race.ts';
 import { RopeCard, type Proofs } from './rope.tsx';
@@ -53,7 +54,7 @@ export function Home() {
           <HowItWorksCard config={config} />
         </div>
       </div>
-      <PastMarketsCard past={past} config={config} now={now} />
+      <PastMarketsCard past={past} config={config} now={now} positions={tug.positions} />
     </>
   );
 }
@@ -75,7 +76,7 @@ export function MarketPage({ id }: { id: string }) {
       <RopeCard m={m} config={config} now={now} prices={prices.data} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
       <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
-      <VerifyCard m={m} proofs={proofs.data} />
+      <div id="verify"><VerifyCard m={m} proofs={proofs.data} /></div>
       <div className="tg-grid">
         <LineupCard m={m} prices={prices.data} race={race.data} error={prices.error} />
         <div className="tg-col">

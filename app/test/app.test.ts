@@ -162,3 +162,11 @@ test('proof rows list every accepted proof newest first, with time after the bou
   assert.deepEqual(rows.map(r => [r.kind, r.after, r.listed]), [['final', 150, true], ['start', 150, false], ['start', 134, true]]);
   assert.equal(offset(134), '+2m 14s');
 });
+
+test('a wallet rejection counts as cancelled, a program error never does', async () => {
+  const { cancelled } = await import('../lib/errors.ts');
+  assert.equal(cancelled(new Error('User rejected the request.')), true);
+  assert.equal(cancelled({ message: 'WalletSignTransactionError: Transaction cancelled' }), true);
+  assert.equal(cancelled(new Error('AnchorError ... Error Code: EntriesClosed. Error Message: cancelled')), false);
+  assert.equal(cancelled(new Error('failed to send transaction: insufficient funds')), false);
+});

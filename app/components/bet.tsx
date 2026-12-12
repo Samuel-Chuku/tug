@@ -1,6 +1,7 @@
 'use client';
 /** The bet form (components.md §10) and the claim / refund button. */
 import { useState } from 'react';
+import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { collectable, parseUsdc, previewPayout, stakeProblem, usdc } from '../lib/market.ts';
@@ -13,14 +14,21 @@ import { Badge, Card } from './ui.tsx';
 const ENTRY_S = 6 * 3600, SEGS = 24;
 const openWallet = () => (document.querySelector('.tg-top-right button[aria-expanded]') as HTMLButtonElement | null)?.click();
 
-export function BetCard({ m, config, position, now, onChange }: { m?: Market; config: Config; position?: Position; now: number; onChange(): void }) {
+/** `racing`: the market shown beside this card on the home page, when it isn't the one taking bets. */
+export function BetCard({ m, config, position, now, onChange, racing }: { m?: Market; config: Config; position?: Position; now: number; onChange(): void; racing?: Market }) {
   if (!m) return (
     <Card order={2} icon="bet" title="Your bet" sub="No market is taking bets right now">
       <div className="tg-well tg-empty"><b>Next market soon</b><p>A new market opens every 6 hours. Bets stay open until its starting prices are taken.</p></div>
     </Card>
   );
   return (
-    <Card order={2} icon="bet" title="Your bet" sub={<>Next market · {m.a.label} vs {m.b.label}</>}>
+    <Card order={2} icon="bet" title="Your bet" sub={<>Betting on <Link className="tg-link" href={`/m/${m.id}`}>market #{m.id}</Link></>}>
+      <div className="tg-bet-for" aria-label={`This bet is for market ${m.id}: ${m.a.label} versus ${m.b.label}`}>
+        <span className="tg-caps tg-faint">This bet is for</span>
+        <b className="tg-bet-duel"><Badge side={0} />{m.a.label}<span className="tg-faint tg-small">vs</span>{m.b.label}<Badge side={1} /></b>
+        <span className="tg-mono tg-small tg-muted">#{m.id} · races {hhmm(m.lockTs).slice(0, 5)}–{hhmm(m.endTs)}</span>
+        {racing && racing.id !== m.id && <span className="tg-small tg-muted">Not the race shown on this page: {racing.a.label} vs {racing.b.label} (#{racing.id}) stopped taking bets at {hhmm(racing.lockTs)}.</span>}
+      </div>
       <Countdown m={m} now={now} />
       <BetForm m={m} config={config} position={position} onChange={onChange} />
     </Card>

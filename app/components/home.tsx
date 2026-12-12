@@ -51,7 +51,7 @@ export function Home() {
           {shown && <LineupCard m={shown} prices={prices.data} race={race.data} error={prices.error} />}
         </div>
         <div className="tg-col">
-          <BetCard m={open} config={config} position={pos(open)} now={now} onChange={tug.refresh} />
+          <BetCard m={open} config={config} position={pos(open)} now={now} onChange={tug.refresh} racing={shown} />
           {tug.connected && <YourBetsCard markets={markets} positions={tug.positions} config={config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} limit={3} />}
           <HowItWorksCard config={config} />
         </div>

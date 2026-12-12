@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { Transaction, type TransactionInstruction } from '@solana/web3.js';
 import { ataPda } from '../lib/tug.ts';
+import { cancelled } from '../lib/errors.ts';
 
 /** Polls a JSON route. Keeps the last good data if a refresh fails. */
 export function useApi<T>(url: string | undefined, everyMs: number) {
@@ -66,7 +67,8 @@ function explain(e: any): string {
   return 'That did not go through, and nothing was sent. Check that your wallet is set to devnet, then try again.';
 }
 
-export type TxState = { status: 'idle' | 'signing' | 'confirming' | 'done' | 'failed'; message?: string; tx?: string };
+/** `cancelled`: the user said no in their wallet (shown as a warning, not an error). */
+export type TxState = { status: 'idle' | 'signing' | 'confirming' | 'done' | 'failed'; message?: string; tx?: string; cancelled?: boolean };
 
 /** Signs, sends and confirms. Simulates first, so most mistakes are explained before the wallet opens. */
 export function useSend() {
@@ -89,7 +91,7 @@ export function useSend() {
       return true;
     } catch (e) {
       console.error(e);
-      setState({ status: 'failed', message: explain(e), tx });
+      setState({ status: 'failed', message: explain(e), tx, cancelled: cancelled(e) });
       return false;
     }
   }, [connection, publicKey, sendTransaction]);

@@ -33,7 +33,7 @@ export function RopeCard({ m, config, now, prices, proofs, title }: { m: Market;
   const at = phase(m, now, config.toleranceS), usd = Object.fromEntries(Object.values(prices?.coins ?? {}).map(c => [c.id, c.usd]));
   const r = rope(m, now, config.toleranceS, usd);
   return (
-    <Card order={1} icon="rope" title={title} label="Rope" sub={<span className="tg-mono">#{m.id} · {hhmm(m.lockTs).slice(0, 5)}–{hhmm(m.endTs)}</span>} right={<StateChips m={m} at={at} now={now} />}>
+    <Card order={1} icon="rope" title={title} label="Rope" sub={<span className="tg-mono">#{m.id} · {hhmm(m.lockTs).slice(0, 5)}–{hhmm(m.endTs)}{at !== 'open' && <span className="tg-closed"> · betting closed</span>}</span>} right={<StateChips m={m} at={at} now={now} />}>
       <Scoreboard m={m} at={at} prices={prices} />
       <RopeZone m={m} at={at} r={r} />
       <Ticks />

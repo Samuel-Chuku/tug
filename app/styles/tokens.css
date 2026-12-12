@@ -90,6 +90,10 @@
   --tg-line-strong: #0B0F14;
 
   --tg-ink: #0B0F14;    /* 19.5:1 on card */
+  /* Transaction problems (Samuel, 12 Dec: a cancel or failure must not look like a normal message).
+     Used only in the transaction region under the button that started it. Fills, with -ink text on -soft. */
+  --tg-warn: #B07800; --tg-warn-soft: #FBF0D6; --tg-warn-ink: #4D3300;
+  --tg-fail: #C23A2E; --tg-fail-soft: #FBE7E4; --tg-fail-ink: #6E1A12;
   --tg-ink-2: #4A5465;  /* 7.7:1 on card */
   --tg-ink-3: #7B8595;  /* 3.7:1: 12px+ caps labels and axis ticks only, never sentences */
   --tg-ink-inverse: #FFFFFF;
@@ -149,6 +153,8 @@ html[data-theme="dark"] {
   --tg-line-strong: #EDF1F5;
 
   --tg-ink: #EDF1F5;
+  --tg-warn: #E2AC3F; --tg-warn-soft: #3A2D12; --tg-warn-ink: #F7DC9E;
+  --tg-fail: #F07A6E; --tg-fail-soft: #3E1E1C; --tg-fail-ink: #FFC9C2;
   --tg-ink-2: #A3AEBB;
   --tg-ink-3: #74808E;
   --tg-ink-inverse: #0B0F14;

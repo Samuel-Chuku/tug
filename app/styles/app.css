@@ -221,7 +221,12 @@ img { display: block; }
 .tg-tx::before { content: ""; width: 4px; align-self: stretch; min-height: 24px; border-radius: var(--tg-r-bar); }
 .tg-tx-wait::before { background: var(--tg-dither); }
 .tg-tx-done::before { background: var(--tg-ink); }
-.tg-tx-fail::before { background: var(--tg-hatch); }
+.tg-tx-fail, .tg-tx-warn { padding: var(--tg-s-2) var(--tg-s-3) var(--tg-s-2) 0; border-radius: var(--tg-r-inner); overflow: hidden; }
+.tg-tx-fail { background: var(--tg-fail-soft); color: var(--tg-fail-ink); }
+.tg-tx-warn { background: var(--tg-warn-soft); color: var(--tg-warn-ink); }
+.tg-tx-fail::before { background: var(--tg-fail); border-radius: 0; min-height: 40px; }
+.tg-tx-warn::before { background: var(--tg-warn); border-radius: 0; min-height: 40px; }
+.tg-tx-head { display: block; font-weight: 700; font-size: var(--tg-text-12); letter-spacing: var(--tg-track-caps); text-transform: uppercase; font-stretch: var(--tg-semiwide); }
 .tg-tx > span { flex: 1; min-width: 200px; }
 
 /* ---------- 11, 13, 15, 16: lists ---------- */
@@ -497,3 +502,7 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 .tg-show-sm { display: none; }
 @media (max-width: 767px) { .tg-show-sm { display: block; } .tg-proofs .tg-hide-sm { display: none; } .tg-proof-name b { white-space: nowrap; } }
 @media (max-width: 767px) { .tg-fig-body { padding: var(--tg-s-3); overflow-x: auto; } .tg-fig-body .tg-diagram { min-width: 520px; } }
+/* bet card: which market this bet is for */
+.tg-bet-for { display: grid; gap: var(--tg-s-1); padding: var(--tg-s-3) var(--tg-s-4); border-radius: var(--tg-r-inner); background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); margin-bottom: var(--tg-s-4); }
+.tg-bet-duel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tg-s-2); font-size: var(--tg-text-16); font-weight: 700; }
+.tg-closed { color: var(--tg-ink); font-weight: 600; }

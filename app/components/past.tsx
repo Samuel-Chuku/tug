@@ -76,7 +76,8 @@ function Expanded({ m, now }: { m: Market; now: number }) {
           <div><span>Bets</span><b>{m.betsA + m.betsB}</b></div>
         </div>
         {proofs.data?.settlement && <ProofPill small tx={proofs.data.settlement.tx} label={voided(m) ? 'Voided on Solana' : 'Proven on Solana'} />}
-        <Link href={`/m/${m.id}#verify`} className="tg-btn tg-btn-2 tg-btn-sm">Verify this result →</Link>
+        <Link href={`/m/${m.id}`} className="tg-btn tg-btn-sm">Open full market</Link>
+        <Link href={`/m/${m.id}#verify`} className="tg-btn tg-btn-2 tg-btn-sm">Verify this result</Link>
       </div>
     </div>
   );

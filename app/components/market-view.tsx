@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { betStatus, collectable, myBets, percent, phase, result, usdc, when } from '../lib/market.ts';
 import { useState } from 'react';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { useApi } from './hooks.ts';
 import type { Bet } from '../lib/bets.ts';
 import type { Snapshot } from '../lib/server.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
@@ -35,23 +37,40 @@ export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs
   );
 }
 
+/** Your bets, one row per bet (Samuel, 12 Dec), newest first. The market's status and claim button sit on your newest bet in it. */
 export function YourBetsCard({ markets, positions, config, now, onChange, loaded, error, limit }: { markets: Market[]; positions: Position[]; config: Config; now: number; onChange(): void; loaded: boolean; error?: string; limit?: number }) {
-  const all = myBets(markets, positions), bets = limit ? all.slice(0, limit) : all;
+  const { publicKey } = useWallet();
+  const mine = useApi<{ bets: (Bet & { marketId: string })[] }>(publicKey ? `/api/my-bets?owner=${publicKey.toBase58()}` : undefined, 60_000);
+  const byMarket = new Map(markets.map(m => [m.id, m]));
+  // Until the history loads (or if it can't), fall back to one row per market from the positions.
+  const rows = mine.data?.bets.length
+    ? mine.data.bets.filter(b => byMarket.has(b.marketId)).map(b => ({ key: b.tx, m: byMarket.get(b.marketId)!, side: b.side, amount: b.amount, ts: b.ts, tx: b.tx as string | undefined }))
+    : myBets(markets, positions).map(({ m, p }) => ({ key: m.id, m, side: p.side, amount: p.amount, ts: 0, tx: undefined as string | undefined }));
+  const shown = limit ? rows.slice(0, limit) : rows, first = new Set<string>();
+  const time = (ts: number) => (ts ? `${when(ts)}` : '');
   return (
-    <Card order={5} icon="list" title="Your bets" id="your-bets">
-      {bets.length === 0
+    <Card order={5} icon="list" title="Your bets" id="your-bets" sub={rows.length ? `${rows.length} ${rows.length === 1 ? 'bet' : 'bets'}, newest first` : undefined}>
+      {shown.length === 0
         ? <div className="tg-well tg-empty"><b>{loaded ? 'No bets yet' : error ? 'Could not load your bets' : 'Loading your bets…'}</b><p>{error ?? 'Pick a side: if its coins do better than the other side\'s over 6 hours, you share the pool.'}</p></div>
-        : <ul className="tg-list">{bets.map(({ m, p }) => {
-          const lost = (m.state === 1 || m.state === 3) && m.winner !== 255 && p.side !== m.winner;
+        : <ul className="tg-list">{shown.map(r => {
+          const p = positions.find(x => x.marketId === r.m.id), m = r.m, lead = !first.has(m.id);
+          first.add(m.id);
+          const lost = (m.state === 1 || m.state === 3) && m.winner !== 255 && r.side !== m.winner;
+          const total = p && BigInt(p.amount) !== BigInt(r.amount) ? ` · part of your ${usdc(p.amount)} USDC bet` : '';
           return (
-            <li key={m.id} className={lost ? 'tg-lost' : ''}>
-              <Badge side={p.side} />
-              <div className="tg-list-main"><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link><span>#{m.id} · {usdc(p.amount)} USDC · {betStatus(m, p, now, config)}</span></div>
-              {collectable(m, p) ? <CollectButton m={m} position={p} onChange={onChange} small /> : lost ? <span className="tg-small">Lost</span> : p.claimed ? <span className="tg-small tg-muted">{m.state === 2 ? 'Refunded' : 'Claimed'} ✓</span> : m.state === 0 ? <Chip kind="est">Running</Chip> : null}
+            <li key={r.key} className={lost ? 'tg-lost' : ''}>
+              <Badge side={r.side} />
+              <div className="tg-list-main">
+                <Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>
+                <span>#{m.id} · {usdc(r.amount)} USDC on {r.side === 0 ? m.a.label : m.b.label}{r.ts ? ` · ${time(r.ts)}` : ''}{total}</span>
+                {lead && p && <span>{betStatus(m, p, now, config)}</span>}
+              </div>
+              {lead && p ? (collectable(m, p) ? <CollectButton m={m} position={p} onChange={onChange} small /> : lost ? <span className="tg-small">Lost</span> : p.claimed ? <span className="tg-small tg-muted">{m.state === 2 ? 'Refunded' : 'Claimed'} ✓</span> : m.state === 0 ? <Chip kind="est">Running</Chip> : null) : null}
+              {r.tx && <a className="tg-link tg-small" href={solscan(r.tx)} target="_blank" rel="noopener" aria-label={`Bet transaction ${short(r.tx)} on Solscan`}><Ext /></a>}
             </li>
           );
         })}</ul>}
-      {limit && all.length > 0 && <Link href="/bets" className="tg-btn tg-btn-2 tg-btn-sm tg-btn-full" style={{ marginTop: 'var(--tg-s-3)' }}>{all.length > limit ? `See all ${all.length} bets` : 'See all bets'}</Link>}
+      {limit && rows.length > 0 && <Link href="/bets" className="tg-btn tg-btn-2 tg-btn-sm tg-btn-full" style={{ marginTop: 'var(--tg-s-3)' }}>{rows.length > limit ? `See all ${rows.length} bets` : 'See all bets'}</Link>}
     </Card>
   );
 }

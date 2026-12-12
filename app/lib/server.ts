@@ -252,3 +252,14 @@ export async function getBets(m: Market): Promise<import('./bets.ts').Bet[]> {
   betCache.set(m.id, { bets, at: now });
   return bets;
 }
+
+/** One wallet's individual bets, newest first, on every market it has a position in. */
+export async function getMyBets(owner: PublicKey): Promise<(import('./bets.ts').Bet & { marketId: string })[]> {
+  const positions = await getPositions(owner), ms = await getMarkets(), me = owner.toBase58(), out: (import('./bets.ts').Bet & { marketId: string })[] = [];
+  const mine = ms.filter(m => positions.some(p => p.marketId === m.id));
+  for (let i = 0; i < mine.length; i += 3) {
+    const got = await Promise.all(mine.slice(i, i + 3).map(async m => (await getBets(m)).filter(b => b.owner === me).map(b => ({ ...b, marketId: m.id }))));
+    out.push(...got.flat());
+  }
+  return out.sort((x, y) => y.ts - x.ts);
+}

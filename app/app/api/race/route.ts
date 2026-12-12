@@ -1,5 +1,7 @@
 import { getMarket, getRace, limited, problem, validId } from '../../../lib/server.ts';
 export const dynamic = 'force-dynamic';
+/** Cold reads from Solana devnet can take 10-15 s on a fresh server. */
+export const maxDuration = 60;
 export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get('market');
   if (!validId(id)) return problem(400, 'market must be a market id');

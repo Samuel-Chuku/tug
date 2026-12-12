@@ -1,6 +1,8 @@
 import { toKey } from '../../../lib/base58.ts';
 import { getMyBets, limited, problem } from '../../../lib/server.ts';
 export const dynamic = 'force-dynamic';
+/** Cold reads from Solana devnet can take 10-15 s on a fresh server. */
+export const maxDuration = 60;
 export async function GET(req: Request) {
   const owner = toKey(new URL(req.url).searchParams.get('owner'));
   if (!owner) return problem(400, 'owner must be a Solana address');

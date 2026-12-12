@@ -21,7 +21,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financ
 | | |
 |---|---|
 | Program (devnet) | [`EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S`](https://solscan.io/account/EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S?cluster=devnet) |
-| Program source | commit [`f57b6e7`](programs/tug/src), the last change to the program. The deployed bytes match a build of it (SHA-256 `7e404833…1add56`). |
+| Program source | commit [`5561165`](programs/tug/src), the last change to the program. The deployed bytes match a build of it (SHA-256 `7e404833…1add56`). |
 | IDL | [`idl/tug.json`](idl/tug.json), also published on-chain (SHA-256 `8f9a20b1…0220b`) |
 | License | AGPL-3.0 |
 | Started | 9 December 2026 |

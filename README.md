@@ -93,6 +93,18 @@ Market [#202612113](https://solscan.io/account/6Ym8c8aMLnVg2MsefZhFiUhh64QNfoM1y
 
 `npm run verify -- 202612113` passes all 21 checks.
 
+Market [#202612120](https://solscan.io/account/5CXBh6xANcLRQbLaRbau3Bgp6mhw78VfFQ6rX95pUWUX?cluster=devnet), *DePIN vs Solana Memes*, also 6 hours:
+
+| Step | Transaction |
+|---|---|
+| Market created | [49SnW31R…](https://solscan.io/tx/49SnW31RjxYgocaSXEEVQm184MdVffwHXw4woEarzz2pbdodLzLbVnHHA58ocC4QJd5rfC5U5DjfgoPTK99y3go?cluster=devnet) |
+| Opening prices proven | [2CLLVDJ9…](https://solscan.io/tx/2CLLVDJ92u3sE8wKYgpBqbBDrEMAyzqq7SRgK2vA1gYex7g2dw48qZZCRXTT7TuQ4fmRiFQy3kdqEnbAfijDobfu?cluster=devnet) |
+| Closing prices proven | [4vkDbtdV…](https://solscan.io/tx/4vkDbtdV5Ch9FFjRV4jfMdL7oWzipq4Wc1y2PkbvX7AU2bLpTS5wBCXMHZcMshMdL4DAVqDGGyYvz1HCYr7gFKQg?cluster=devnet) |
+| Settled: DePIN won, −0.15% vs −0.21% | [3RUeDYqe…](https://solscan.io/tx/3RUeDYqen5fmKRitgHYqPubKf7jyBDzBdhoNYmyK3q71RmEkLGC6xNQSbzKCHd8kiZQ8B6MCBpbjZRBQ2aFe9eD5?cluster=devnet) |
+| Winnings claimed | [5wLRUiKx…](https://solscan.io/tx/5wLRUiKxGpySLXrWcWfH22XB44ZUgnabmqmkwgVnfmScRPc8HjUbMAwiHD2jo3qiReogEy93CjTLy8Kbm3prNW8d?cluster=devnet) |
+
+`npm run verify -- 202612120` passes all 21 checks.
+
 ## Check a market yourself
 
 Open any market in the app and press **Verify this market**. Your browser reads the proofs from Solana directly. Or use the command line, which needs no keys:

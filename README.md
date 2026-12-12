@@ -81,7 +81,17 @@ Market [#202612114](https://solscan.io/account/71oejXosTykhaUKDAS7NCeKidfnzoHxCW
 | Settled: Real World Assets won | [4rRLjb8W…](https://solscan.io/tx/4rRLjb8WpRG7dRguUw1mbLLG72h5g2ip7ypWDMzgrsZJSeW7x9gAi7SwLJXcenThqCBkJMmoiHjiw23icRmHse16?cluster=devnet) |
 | Winnings claimed | [24F4hFzx…](https://solscan.io/tx/24F4hFzx1M3dDKPhqUxnD3Gk4xuRY79KHbL67uKQRNQzeg81FdCmhfjnmknQmjuLAtcQs5KCmcvBdJTRFUx7AQuT?cluster=devnet) |
 
-<!-- Settled 6-hour markets go here, starting with #202612113 (AI Agents vs Gaming). -->
+Market [#202612113](https://solscan.io/account/6Ym8c8aMLnVg2MsefZhFiUhh64QNfoM1yEFrJ2T7hnbY?cluster=devnet), *AI Agents vs Gaming*, a full 6-hour market:
+
+| Step | Transaction |
+|---|---|
+| Market created | [2xC4WJXz…](https://solscan.io/tx/2xC4WJXzJFcNGCipPDce4imTrXckuUkisxF2Ev7rdAvu8EgKN2pymRR8Bf4REkM6bDkA5xGZaepNxxfPNQK76BE7?cluster=devnet) |
+| Opening prices proven | [3DeykYvK…](https://solscan.io/tx/3DeykYvKeEUjHa1Vj1piEyPP4mhbcLJFF5qaFHje3VZFZJBof6nhQmupWcUfoZ2LKhXCneGZyjWpq5kDDUrctZv4?cluster=devnet) |
+| Closing prices proven | [cYcwXbEz…](https://solscan.io/tx/cYcwXbEzcibQrEyqukopeAfJT4SA8MRufjKjw49gzqxf7JHCpmBTWLU7SkCu1oKzdRydF2QhmssnNmK8Lofn7fq?cluster=devnet) |
+| Settled: Gaming won, +0.29% vs −0.72% | [4RtTkgQf…](https://solscan.io/tx/4RtTkgQftMUqbmXs2wqSEYS2WuaVQUuGJ4q2TKgboqq9wYNGD5w38AnpBMnaw3nQbNhB89DheVLS21FuHXaHGAQQ?cluster=devnet) |
+| Winnings claimed | [5bDCWrqc…](https://solscan.io/tx/5bDCWrqcQkH6PJe2JQ2z5W5YhfUnLWaQfTrnvq1VUrUQUR3HQBShwUwWYDsa77LkXLJPTS8BxdPTdAxuTEr3nGNg?cluster=devnet) |
+
+`npm run verify -- 202612113` passes all 21 checks.
 
 ## Check a market yourself
 

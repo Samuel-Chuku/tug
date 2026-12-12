@@ -46,7 +46,29 @@ export async function rpc(method: string, ...params: unknown[]): Promise<any> {
 export const loadKeypair = async (path: string): Promise<KeyPairSigner> =>
   createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(fs.readFileSync(path, 'utf8'))));
 
-/** Sends and waits for confirmation. Safe to retry: every instruction here fails harmlessly the second time. */
+/**
+ * Waits until a sent transaction is confirmed, fails, or can no longer land because its blockhash expired.
+ * Only 'expired' makes a resend safe: `enter` is not idempotent, so resending a transaction that might still land could bet twice.
+ */
+export async function outcome(sig: string, lastValidBlockHeight: number, call: (method: string, ...params: unknown[]) => Promise<any> = rpc, wait = sleep): Promise<'confirmed' | 'expired'> {
+  const status = async () => {
+    const st = (await call('getSignatureStatuses', [sig], { searchTransactionHistory: false })).value[0];
+    if (st?.err) {
+      const tr = await call('getTransaction', sig, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }).catch(() => null);
+      throw new ChainError(`transaction ${sig} failed`, tr?.meta?.logMessages ?? []);
+    }
+    return !!st && st.confirmationStatus !== 'processed';
+  };
+  for (let i = 0; i < 120; i++) {
+    await wait(2_000);
+    if (await status()) return 'confirmed';
+    // Past its last valid height the transaction can't land; look once more in case it landed just before.
+    if (i % 5 === 4 && (await call('getBlockHeight', { commitment: 'confirmed' })) > lastValidBlockHeight) return (await status()) ? 'confirmed' : 'expired';
+  }
+  throw new Error(`transaction ${sig} was neither confirmed nor expired after 4 minutes; not resending`);
+}
+
+/** Sends and waits for confirmation. Resends only once the first try can no longer land. */
 export async function send(payer: KeyPairSigner, ixs: Instruction[], units = 200_000): Promise<string> {
   for (let attempt = 1; ; attempt++) {
     const { blockhash, lastValidBlockHeight } = (await rpc('getLatestBlockhash', { commitment: 'confirmed' })).value;
@@ -59,16 +81,8 @@ export async function send(payer: KeyPairSigner, ixs: Instruction[], units = 200
     const tx = await signTransactionMessageWithSigners(message);
     const sig = getSignatureFromTransaction(tx), wire = getBase64EncodedWireTransaction(tx);
     await rpc('sendTransaction', wire, { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 5 });
-    for (let i = 0; i < 30; i++) {
-      await sleep(2_000);
-      const st = (await rpc('getSignatureStatuses', [sig])).value[0];
-      if (st?.err) {
-        const tr = await rpc('getTransaction', sig, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }).catch(() => null);
-        throw new ChainError(`transaction ${sig} failed`, tr?.meta?.logMessages ?? []);
-      }
-      if (st && st.confirmationStatus !== 'processed') return sig;
-    }
-    if (attempt >= 2) throw new Error(`transaction ${sig} was not confirmed`);
+    if ((await outcome(sig, lastValidBlockHeight)) === 'confirmed') return sig;
+    if (attempt >= 2) throw new Error(`transaction ${sig} expired twice without landing`);
     log('tx_retry', { sig });
   }
 }

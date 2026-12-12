@@ -14,6 +14,7 @@ import * as tug from '../src/lib/tug.ts';
 import { ensureMarket, marketId, SIX_H, slotToCreate, type MakerDeps } from '../src/market-maker.ts';
 import { makeSnapshotter, nextStep, type SnapDeps } from '../src/snapshotter.ts';
 import { DUELS } from '../src/duels.ts';
+import { outcome } from '../src/lib/chain.ts';
 import { makeSeeder, type SeedDeps } from '../src/seeder.ts';
 
 const S1 = onchain.S1, IDS: string[] = S1.ids;
@@ -244,6 +245,25 @@ test('winnings and refunds are collected once, and losing bets are left alone', 
 });
 
 // ---- budget and secrets
+
+test('a slow transaction is never resent while it can still land', async () => {
+  // Fake chain: the transaction confirms after `landsAt` polls, or never; block height passes the limit after `expiresAt` polls.
+  const chain = (landsAt: number, expiresAt: number) => {
+    let polls = 0;
+    return async (method: string) => {
+      if (method === 'getSignatureStatuses') return { value: [++polls >= landsAt ? { confirmationStatus: 'confirmed' } : null] };
+      if (method === 'getBlockHeight') return polls >= expiresAt ? 101 : 100;
+      throw new Error(method);
+    };
+  };
+  const noWait = async () => {};
+  assert.equal(await outcome('s', 100, chain(45, 1_000), noWait), 'confirmed'); // after 90 s: the old code would have resent here
+  assert.equal(await outcome('s', 100, chain(Infinity, 50), noWait), 'expired');
+  assert.equal(await outcome('s', 100, chain(51, 50), noWait), 'confirmed'); // landed just before the height check
+  await assert.rejects(outcome('s', 100, chain(Infinity, Infinity), noWait), /not resending/);
+  const failed = async (m: string) => (m === 'getSignatureStatuses' ? { value: [{ err: {} }] } : { meta: { logMessages: ['Error Code: EntriesClosed'] } });
+  await assert.rejects(outcome('s', 100, failed, noWait), /EntriesClosed/);
+});
 
 test('the budget survives restarts and resets each month', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tug-')), 'b.json'); let month = '2026-12';

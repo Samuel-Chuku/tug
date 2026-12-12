@@ -1,7 +1,7 @@
 /** Wires the keeper's logic to the real chain, Reclaim, CoinGecko and disk. */
 import fs from 'node:fs';
 import type { KeyPairSigner } from '@solana/kit';
-import { fileBudget, WARN, type Budget } from './lib/budget.ts';
+import { CAP, fileBudget, WARN, type Budget } from './lib/budget.ts';
 import { ChainError, exists, getConfig, getMarket, send } from './lib/chain.ts';
 import { alert } from './lib/log.ts';
 import { checkProof, fetchProof, toClaim, type Proof } from './lib/proof.ts';
@@ -14,7 +14,7 @@ export const now = (): number => Math.floor(Date.now() / 1000);
 
 export function realBudget(): Budget {
   const b = fileBudget(new URL('zkfetch-budget.json', STATE_DIR).pathname);
-  return { ...b, spend(n) { const total = b.spend(n); if (total === WARN || total === 85) void alert(`zkFetch budget: ${total} of 85 used this month.`); return total; } };
+  return { ...b, spend(n) { const total = b.spend(n); if ([WARN, CAP].some(x => total >= x && total - n < x)) void alert(`zkFetch budget: ${total} of ${CAP} used this month.`); return total; } };
 }
 
 export const makerDeps = (keeper: KeyPairSigner): MakerDeps => ({

@@ -155,6 +155,10 @@ They cover every rule in the program, including a run of 200 random markets that
 - Winnings not claimed within 30 days of a market ending go to the treasury.
 - The Tug team places small bets on both sides to get markets started, from wallets separate from the keeper's. The app says so.
 
+## Roadmap
+
+**Narrative Race: four themes, one pot.** Instead of two sides, a market pits four CoinGecko categories against each other, five coins each, and the best basket takes the pool. That's still 20 prices, so each snapshot stays one proof, at the same cost on Solana and against the same proof budget. It needs a new version of the program, with 2 to 4 sides per market, and a four-way view in the app and the verify tool.
+
 ## Repository
 
 | Folder | What's in it |

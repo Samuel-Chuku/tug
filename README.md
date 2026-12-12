@@ -159,6 +159,8 @@ They cover every rule in the program, including a run of 200 random markets that
 
 **Narrative Race: four themes, one pot.** Instead of two sides, a market pits four CoinGecko categories against each other, five coins each, and the best basket takes the pool. That's still 20 prices, so each snapshot stays one proof, at the same cost on Solana and against the same proof budget. It needs a new version of the program, with 2 to 4 sides per market, and a four-way view in the app and the verify tool.
 
+**Sell a bet before the market ends.** Today a bet stays in until settlement. Each bet would become a token on Solana that you can sell to someone else at any price you agree on, even while the market is running. Whoever holds the token at the end collects the winnings. The pool and the payout maths stay the same; the program would pay the token holder instead of the original bettor.
+
 ## Repository
 
 | Folder | What's in it |

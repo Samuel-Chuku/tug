@@ -36,6 +36,9 @@ export type Market = {
   id: string; address: string; state: 0 | 1 | 2 | 3; lockTs: number; endTs: number; a: Side; b: Side; paramsHash: string;
   openTs: number; openPrices: string[]; openSubmitter: string; closeTs: number; closeSubmitter: string;
   poolA: string; poolB: string; feePaid: string; winner: number; rA: string; rB: string;
+  betsA: number; betsB: number;
+  /** The team's starter bets on each side, in base units. Filled in by the server. */
+  seedA?: string; seedB?: string;
 };
 export type Config = { feeBps: number; minStake: string; maxStake: string; toleranceS: number; paused: boolean; attestors: string[] };
 export type Position = { marketId: string; side: 0 | 1; amount: string; claimed: boolean };
@@ -70,7 +73,7 @@ export function decodeMarket(address: string, data: Uint8Array): Market {
   const openTs = r.i64(), openPrices = times(20, () => String(r.u128())), openSubmitter = r.key(), closeTs = r.i64(), closeSubmitter = r.key();
   return {
     id, address, state, lockTs, endTs, a, b, paramsHash, openTs, openPrices, openSubmitter, closeTs, closeSubmitter,
-    poolA: String(r.u64()), poolB: String(r.u64()), feePaid: String(r.u64()), winner: r.u8(), rA: String(r.i128()), rB: String(r.i128()),
+    poolA: String(r.u64()), poolB: String(r.u64()), feePaid: String(r.u64()), winner: r.u8(), rA: String(r.i128()), rB: String(r.i128()), betsA: r.u32(), betsB: r.u32(),
   };
 }
 

@@ -1,139 +1,127 @@
 'use client';
-import { useState } from 'react';
+/** Cards shared by the home and market pages: line-ups, timeline, your bets, past markets, how it works. */
 import Link from 'next/link';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { PublicKey } from '@solana/web3.js';
-import { collectable, countdown, parseUsdc, payoutPerUsdc, previewPayout, percent, phase, PHASE_TEXT, returns, rope, stakeProblem, usdc } from '../lib/market.ts';
+import { betStatus, collectable, myBets, percent, phase, result, usdc, when } from '../lib/market.ts';
 import type { Prices, Snapshot } from '../lib/server.ts';
-import { claimIx, createAtaIx, enterIx, refundIx, type Config, type Market, type Position } from '../lib/tug.ts';
-import { Attribution, solscan, TxStatus } from './bits.tsx';
-import { useApi, useNow, useSend, useUsdc } from './hooks.ts';
-import { Verify } from './verify.tsx';
+import type { Config, Market, Position } from '../lib/tug.ts';
+import { CollectButton } from './bet.tsx';
+import { hhmm, type Proofs } from './rope.tsx';
+import { Attribution, Badge, Card, Chip, ProofPill } from './ui.tsx';
 
-type Props = { market: Market; config: Config; position?: Position; onChange(): void; detail?: boolean };
-
-export function MarketView({ market: m, config, position, onChange, detail }: Props) {
-  const now = useNow(), at = phase(m, now, config.toleranceS);
-  const { data: prices, error } = useApi<Prices>(`/api/prices?market=${m.id}`, 60_000);
-  const usd = Object.fromEntries(Object.values(prices?.coins ?? {}).map(c => [c.id, c.usd]));
-  const r = returns(m, usd);
-  const name = (i: number) => (i === 0 ? m.a.label : m.b.label);
-  return (
-    <article>
-      <h2>{detail ? `${m.a.label} vs ${m.b.label}` : <Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>}</h2>
-      <p>
-        {PHASE_TEXT[at]}
-        {at === 'settled' && `. ${name(m.winner)} won`}
-        {now > 0 && at === 'open' && `. Betting closes in ${countdown(m.lockTs - now)}`}
-        {now > 0 && at === 'live' && `. Ends in ${countdown(m.endTs - now)}`}
-      </p>
-      <Rope text={rope(m, now, config.toleranceS, usd)} a={m.a.label} b={m.b.label} priced={!!prices} />
-      {([[m.a, 0, r.a, m.poolA], [m.b, 1, r.b, m.poolB]] as const).map(([side, n, ret, pool]) => {
-        const pays = payoutPerUsdc(m, n, config.feeBps);
-        return (
-          <section key={n} aria-label={side.label}>
-            <h3>{side.label}</h3>
-            <p>{ret === undefined ? (at === 'open' ? 'Return is measured from when betting closes' : at === 'locked' ? 'Waiting for the starting prices' : at === 'voided' || at === 'refunding' ? 'No result' : 'Return not available right now') : `${percent(ret)} ${r.final ? 'final return' : 'return so far (estimate)'}`}</p>
-            <p>Total bets: {usdc(pool)} USDC.{m.state === 0 && (pays ? ` Each 1 USDC bet here pays ${pays.toFixed(2)} USDC if this side wins${at === 'open' ? '. This changes as people bet' : ''}.` : ' Needs bets on both sides, or everyone is refunded.')}</p>
-            <ul>
-              {side.ids.map((id, i) => {
-                const c = prices?.coins[id];
-                return <li key={id}>{c?.image && <img src={c.image} alt="" width={20} height={20} loading="lazy" />} {c?.name ?? id} {c?.symbol} {(side.weights[i] / 100).toFixed(1)}% of basket{c && `, $${c.usd.toLocaleString('en-US', { maximumSignificantDigits: 5 })}`}</li>;
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      {prices && at !== 'open' && <p>Coin prices shown are current. They are not the prices used to settle.</p>}
-      {prices && <Attribution />}
-      {prices?.stale && <p>Prices last updated {Math.max(1, Math.round((now - prices.at / 1000) / 60))} minutes ago.</p>}
-      {error && !prices && <p role="alert">{error}</p>}
-      {position && <p>Your bet: {usdc(position.amount)} USDC on {name(position.side)}.</p>}
-      {at === 'open' && <EnterForm market={m} config={config} position={position} onChange={onChange} />}
-      {position && <Collect market={m} position={position} onChange={onChange} />}
-      {detail && <Proofs market={m} />}
-    </article>
-  );
-}
-
-/** The tug of war, unstyled: a position from -100 (side A) to 100 (side B) and a sentence. The design draws it later. */
-function Rope({ text: r, a, b, priced }: { text: ReturnType<typeof rope>; a: string; b: string; priced: boolean }) {
-  return (
-    <section aria-label="Rope">
-      <p role="img" aria-label={r.text} data-pull={r.pull.toFixed(3)} data-slack={r.slack || undefined} data-tie={r.tie || undefined}>
-        {a} ◀ {Math.round(r.pull * 100)} ▶ {b}
-      </p>
-      <p>{r.text}.</p>
-      {r.estimate && priced && <p><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a></p>}
-    </section>
-  );
-}
-
-function EnterForm({ market: m, config, position, onChange }: Props) {
-  const { publicKey } = useWallet(), { balance, reload } = useUsdc(), { state, send, busy } = useSend();
-  const [side, setSide] = useState<0 | 1>(position?.side ?? 0), [amount, setAmount] = useState(''), [problem, setProblem] = useState<string>();
-  const pick = position?.side ?? side, typed = parseUsdc(amount), already = BigInt(position?.amount ?? 0);
-  const back = typed ? previewPayout(m, pick, already, typed, config.feeBps) : undefined, label = (n: number) => (n === 0 ? m.a.label : m.b.label);
-  if (config.paused) return <p>New bets are paused.</p>;
-  if (!publicKey) return <p>Connect a wallet to bet.</p>;
-  return (
-    <form onSubmit={async e => {
-      e.preventDefault();
-      const why = stakeProblem(amount, config, balance, BigInt(position?.amount ?? 0));
-      setProblem(why);
-      if (why) return;
-      if (await send([createAtaIx(publicKey), enterIx(publicKey, new PublicKey(m.address), pick, parseUsdc(amount)!)])) { setAmount(''); void reload(); onChange(); }
-    }}>
-      <fieldset disabled={busy}>
-        <legend>Back a side</legend>
-        {([[0, m.a.label], [1, m.b.label]] as const).map(([n, label]) => (
-          <label key={n}><input type="radio" name={`side-${m.id}`} checked={pick === n} disabled={!!position && position.side !== n} onChange={() => setSide(n)} /> {label}</label>
-        ))}
-        <label>Amount in USDC <input inputMode="decimal" autoComplete="off" value={amount} aria-invalid={!!problem} aria-describedby={`help-${m.id}`} onChange={e => { setAmount(e.target.value); setProblem(undefined); }} /></label>
-        <button type="submit">{busy ? 'Working…' : position ? 'Add to your bet' : 'Place bet'}</button>
-      </fieldset>
-      {typed !== undefined && typed > 0n && !problem && <p>{back !== undefined ? `If ${label(pick)} wins, you get about ${usdc(back)} USDC back${already ? ' for your whole bet' : ''}, at current pools. This changes as others bet.` : `If nobody bets on ${label(1 - pick)}, everyone is refunded.`}</p>}
-      <p id={`help-${m.id}`} role={problem ? 'alert' : undefined}>{problem ?? (balance === undefined ? '' : `You have ${usdc(balance)} devnet USDC.`)}</p>
-      <TxStatus state={state} done="Your bet is in." />
-    </form>
-  );
-}
-
-function Collect({ market: m, position, onChange }: { market: Market; position: Position; onChange(): void }) {
-  const { publicKey } = useWallet(), { state, send, busy } = useSend(), due = collectable(m, position);
-  if (!publicKey) return null;
-  if (!due) return m.state === 1 && position.side !== m.winner ? <p>This bet did not win.</p> : <>{position.claimed && <p>Collected.</p>}<TxStatus state={state} done="Sent to your wallet." /></>;
-  return (
-    <div>
-      <button type="button" disabled={busy} onClick={async () => {
-        const build = due.kind === 'claim' ? claimIx : refundIx;
-        if (await send([createAtaIx(publicKey), build(publicKey, new PublicKey(m.address))])) onChange();
-      }}>{busy ? 'Working…' : `${due.kind === 'claim' ? 'Claim' : 'Get refund of'} ${usdc(due.amount)} USDC`}</button>
-      <TxStatus state={state} done="Sent to your wallet." />
-    </div>
-  );
-}
-
-function Proofs({ market: m }: { market: Market }) {
-  const { data } = useApi<{ snapshots: Snapshot[] }>(`/api/snapshots?market=${m.id}`, 60_000);
-  const time = (t: number) => new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const find = (k: Snapshot['kind']) => data?.snapshots.find(s => s.kind === k);
-  const proof = (k: Snapshot['kind'], ts: number) => {
-    if (!ts) return 'Not yet';
-    const s = find(k);
-    return <>{time(ts)}{s && <>, signed by attestor <code title={s.attestor}>{s.attestor.slice(0, 8)}…{s.attestor.slice(-4)}</code>. <a href={solscan(s.tx)} target="_blank" rel="noreferrer">View proof on Solscan</a></>}</>;
+/** Both baskets as a table: the accessible form of the line-ups (components.md §7, table toggle). */
+export function LineupCard({ m, prices, error }: { m: Market; prices?: Prices; error?: string }) {
+  const open = (n: 0 | 1, i: number) => Number(m.openPrices[n * 10 + i]) / 1e18;
+  const side = (n: 0 | 1) => {
+    const s = n === 0 ? m.a : m.b, rows = s.ids.map((id, i) => ({ id, w: s.weights[i], i })).sort((x, y) => y.w - x.w);
+    return (
+      <div className="tg-well" style={{ padding: 'var(--tg-s-4)' }}>
+        <div className="tg-spread" style={{ marginBottom: 'var(--tg-s-2)' }}><span className="tg-row tg-caps"><Badge side={n} />{s.label}</span><span className="tg-mono tg-small tg-muted">{s.ids.length} coins</span></div>
+        <table className="tg-table">
+          <thead><tr><th className="tg-caps">Coin</th><th className="tg-caps">Weight</th><th className="tg-caps">Since lock</th></tr></thead>
+          <tbody>{rows.map(({ id, w, i }) => {
+            const c = prices?.coins[id], o = open(n, i), ch = c && o > 0 ? c.usd / o - 1 : undefined;
+            return (
+              <tr key={id}>
+                <td>{c?.image && <img src={c.image} alt="" loading="lazy" />}<b>{c?.symbol ?? id}</b> <span className="tg-muted tg-small">{c?.name}</span></td>
+                <td className="tg-mono"><span className="tg-wbar" aria-hidden="true"><i style={{ width: `${(w / 2500) * 100}%`, background: `var(--tg-side-${n === 0 ? 'a' : 'b'})` }} /></span>{(w / 100).toFixed(1)}%</td>
+                <td className="tg-mono">{ch === undefined ? <span className="tg-faint">·</span> : `${ch >= 0 ? '▲' : '▼'}${(Math.abs(ch) * 100).toFixed(2)}%`}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+    );
   };
   return (
-    <section aria-label="Timeline">
-      <h3>Timeline</h3>
-      <ol>
-        <li>Betting closes: {time(m.lockTs)}</li>
-        <li>Starting prices proven: {proof('open', m.openTs)}</li>
-        <li>Market ends: {time(m.endTs)}</li>
-        <li>Final prices proven: {proof('close', m.closeTs)}</li>
-        <li>{m.state === 0 ? 'Settles after the final prices' : m.state === 2 ? 'Voided' : 'Settled'}</li>
+    <Card order={4} icon="bubbles" title="Line-ups" sub="Each coin's weight in its basket, capped at 25% and fixed when the market was created.">
+      {error && !prices && <p className="tg-error" style={{ marginBottom: 'var(--tg-s-3)' }}>Prices didn&apos;t load. Weights are shown; changes will appear when prices return.</p>}
+      <div className="tg-lineup">{side(0)}{side(1)}</div>
+      <p className="tg-note">▲▼ change since lock, estimate from current prices{prices?.stale ? `, ${Math.round((Date.now() - prices.at) / 60_000)} min old` : ''} · <Attribution /></p>
+    </Card>
+  );
+}
+
+/** How this market ran (components.md §13). */
+export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs?: Proofs; toleranceS: number; now: number }) {
+  const snap = (k: Snapshot['kind']) => proofs?.snapshots.find(s => s.kind === k);
+  const step = (cls: string, title: string, detail: React.ReactNode, ts?: number, tx?: string) => (
+    <li className={cls}><b>{title}</b><p>{detail}</p>{ts ? <p className="tg-mono tg-small tg-faint">{when(ts)}</p> : null}{tx && <ProofPill small tx={tx} />}</li>
+  );
+  const at = phase(m, now, toleranceS), open = snap('open'), close = snap('close');
+  return (
+    <Card icon="flag" title="How this market ran">
+      <ol className="tg-timeline">
+        {step('', 'Baskets committed', `${m.a.label} vs ${m.b.label}: 10 coins each, weights fixed on Solana.`)}
+        {step('', 'Bets closed', `${usdc(BigInt(m.poolA) + BigInt(m.poolB))} USDC in the pool.`, m.lockTs)}
+        {m.openTs ? step(open ? 'proven' : '', 'Starting prices proven', open ? `Signed by attestor ${open.attestor.slice(0, 8)}…${open.attestor.slice(-4)}.` : 'Recorded on Solana.', m.openTs, open?.tx)
+          : step(m.state === 0 && at !== 'refunding' ? 'pending' : 'void', 'Starting prices', m.state === 0 && at !== 'refunding' ? 'Being proven.' : 'Never taken.')}
+        {m.closeTs ? step(close ? 'proven' : '', 'Final prices proven', close ? `Signed by attestor ${close.attestor.slice(0, 8)}…${close.attestor.slice(-4)}.` : 'Recorded on Solana.', m.closeTs, close?.tx)
+          : m.openTs ? step(m.state === 0 ? 'pending' : 'void', 'Final prices', m.state === 0 ? `Taken after ${hhmm(m.endTs)}.` : 'Never taken.') : null}
+        {m.state === 0 ? step('pending', 'Settlement', 'Anyone can settle once the final prices are in.')
+          : m.state === 2 || (m.state === 3 && m.winner === 255) ? step('void', 'Voided', 'Everyone gets a refund.', undefined, proofs?.settlement?.tx)
+          : step('proven', `Settled: ${m.winner === 0 ? m.a.label : m.b.label} wins`, `${percent(Number(m.rA) / 1e18)} vs ${percent(Number(m.rB) / 1e18)}.`, undefined, proofs?.settlement?.tx)}
       </ol>
-      <Verify market={m} />
-    </section>
+    </Card>
+  );
+}
+
+export function YourBetsCard({ markets, positions, config, now, onChange, loaded, error }: { markets: Market[]; positions: Position[]; config: Config; now: number; onChange(): void; loaded: boolean; error?: string }) {
+  const bets = myBets(markets, positions);
+  return (
+    <Card order={5} icon="list" title="Your bets" id="your-bets">
+      {bets.length === 0
+        ? <div className="tg-well tg-empty"><b>{loaded ? 'No bets yet' : error ? 'Could not load your bets' : 'Loading your bets…'}</b><p>{error ?? 'Pick a side: if its coins do better than the other side\'s over 6 hours, you share the pool.'}</p></div>
+        : <ul className="tg-list">{bets.map(({ m, p }) => {
+          const lost = (m.state === 1 || m.state === 3) && m.winner !== 255 && p.side !== m.winner;
+          return (
+            <li key={m.id} className={lost ? 'tg-lost' : ''}>
+              <Badge side={p.side} />
+              <div className="tg-list-main"><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link><span>#{m.id} · {usdc(p.amount)} USDC · {betStatus(m, p, now, config)}</span></div>
+              {collectable(m, p) ? <CollectButton m={m} position={p} onChange={onChange} small /> : lost ? <span className="tg-small">Lost</span> : p.claimed ? <span className="tg-small tg-muted">{m.state === 2 ? 'Refunded' : 'Claimed'} ✓</span> : m.state === 0 ? <Chip kind="est">Running</Chip> : null}
+            </li>
+          );
+        })}</ul>}
+    </Card>
+  );
+}
+
+export function PastMarketsCard({ past, config, now }: { past: Market[]; config: Config; now: number }) {
+  return (
+    <Card icon="flag" title="Past markets" id="past-markets" sub="Every result was settled from proven CoinGecko prices. Open one to check it yourself.">
+      {past.length === 0 ? <div className="tg-well tg-empty"><b>No settled markets yet</b><p>The first proven result will appear here.</p></div> : (
+        <div style={{ overflowX: 'auto' }}>
+          <table className="tg-table">
+            <thead><tr><th className="tg-caps">Market</th><th className="tg-caps">Duel</th><th className="tg-caps">Returns</th><th className="tg-caps">Pool</th><th className="tg-caps">Result</th></tr></thead>
+            <tbody>{past.slice(0, 12).map(m => {
+              const won = (m.state === 1 || m.state === 3) && m.winner !== 255, gone = m.state === 2 || (m.state === 3 && m.winner === 255);
+              const w = (n: 0 | 1) => (won && m.winner !== n ? 'tg-faint' : '');
+              return (
+                <tr key={m.id}>
+                  <td className="tg-mono tg-small"><Link className="tg-link" href={`/m/${m.id}`}>#{m.id}</Link><br /><span className="tg-faint">{when(m.lockTs).replace(' UTC', '')}–{hhmm(m.endTs)}</span></td>
+                  <td><span className="tg-row" style={{ flexWrap: 'nowrap' }}><Badge side={0} /><span className={w(0)}>{m.a.label}</span><span className="tg-faint tg-small">vs</span><span className={w(1)}>{m.b.label}</span><Badge side={1} /></span></td>
+                  <td className="tg-mono">{m.closeTs ? `${percent(Number(m.rA) / 1e18)} / ${percent(Number(m.rB) / 1e18)}` : '·'}</td>
+                  <td className="tg-mono">{usdc(BigInt(m.poolA) + BigInt(m.poolB))}</td>
+                  <td>{won ? <span className="tg-row" style={{ justifyContent: 'flex-end' }}><Badge side={m.winner as 0 | 1} /><Link className="tg-link tg-small" href={`/m/${m.id}`}>Verify →</Link></span> : gone ? <Chip kind="void">Void</Chip> : <span className="tg-small tg-muted">{result(m, now, config.toleranceS)}</span>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function HowItWorksCard({ config }: { config?: Config }) {
+  const fee = config ? `${config.feeBps / 100}%` : '2%';
+  const rows: [string, string][] = [
+    ['Pick a side', 'Two baskets of 10 coins from CoinGecko categories, such as AI Agents and Gaming. Back the one you think does better over 6 hours, even if both fall.'],
+    ['Prices get proven', 'Starting and final prices come from CoinGecko, proven with Reclaim and checked by the Solana program.'],
+    ['Winners share the pool', `The winning side splits the pool by bet size, minus ${fee}. Everyone is refunded if one side has no bets, the returns tie within 0.01%, or a proof is late. Anyone can verify the result.`],
+  ];
+  return (
+    <Card order={6} icon="flag" title="How it works" id="how-it-works">
+      <ol className="tg-list tg-how">{rows.map(([t, d], i) => <li key={t}><span className="tg-num-box">{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
+    </Card>
   );
 }

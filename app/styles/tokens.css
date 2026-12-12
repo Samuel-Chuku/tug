@@ -1,0 +1,224 @@
+/* ==========================================================================
+   Tug design tokens ("Matchday" v2)
+   Copy to app/styles/tokens.css and import once in the root layout.
+   RULES:
+   - Never hardcode a value that exists here. Never add a token in a component.
+   - Every dimension is a multiple of 4px (the 1px hairline is the only exception).
+   - Lime (--tg-proven) means PROVEN ON-CHAIN and nothing else. Fill only, never text.
+   - Shadow: only --tg-elev, only on cards, only in light mode. Dark mode uses borders.
+   - Gradients: only the tokens below (page wash, chart fills, bubbles). Never on buttons,
+     chips, text or cards.
+   ========================================================================== */
+
+:root {
+  /* ---------- Fonts (load with next/font/google) ----------
+     Archivo (variable, axes wght + wdth)  -> everything with words. Two widths:
+       expanded (font-stretch 118%..125%) for scoreboard numbers, the wordmark and caps labels
+       normal (100%) for titles and body
+     IBM Plex Mono 400/500/600              -> tables, clocks, hashes, addresses, check details
+     next/font: Archivo({ subsets:['latin'], axes:['wdth'], variable:'--font-archivo' })
+     If Archivo fails, fall back to Helvetica Neue / Arial. Never Inter or Space Grotesk. */
+  /* Family names come from next/font (app/layout.tsx), which sets --font-archivo and --font-plex-mono on <html>. */
+  --tg-font: var(--font-archivo), "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --tg-font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --tg-wide: 125%;     /* font-stretch for scoreboard numbers + wordmark */
+  --tg-semiwide: 112%; /* font-stretch for caps labels and buttons */
+
+  /* ---------- Type scale (px) ---------- */
+  --tg-text-12: 12px;  /* caps labels, chips, attribution */
+  --tg-text-14: 14px;  /* body small, table cells, check rows */
+  --tg-text-16: 16px;  /* body, buttons */
+  --tg-text-20: 20px;  /* card titles; minimum size for team-colour text */
+  --tg-text-24: 24px;  /* verdict title, stat values */
+  --tg-text-32: 32px;  /* match clock digits */
+  --tg-text-40: 40px;  /* scoreboard returns (mobile) */
+  --tg-text-52: 52px;  /* scoreboard returns (desktop) */
+  --tg-leading-tight: 1.0;
+  --tg-leading-snug: 1.25;
+  --tg-leading-body: 1.5;
+  --tg-track-caps: 0.06em;
+
+  /* ---------- Spacing (4px grid) ---------- */
+  --tg-s-1: 4px;  --tg-s-2: 8px;  --tg-s-3: 12px; --tg-s-4: 16px; --tg-s-5: 20px;
+  --tg-s-6: 24px; --tg-s-8: 32px; --tg-s-10: 40px; --tg-s-12: 48px; --tg-s-16: 64px;
+
+  /* ---------- Radius ---------- */
+  --tg-r-card: 16px;
+  --tg-r-inner: 12px;   /* wells, tooltips, expanded rows */
+  --tg-r-control: 8px;  /* buttons, inputs, proof pill */
+  --tg-r-chip: 6px;
+  --tg-r-bar: 2px;
+
+  /* ---------- Borders ---------- */
+  --tg-border-hair: 1px;
+  --tg-border-2: 2px;
+  --tg-border-key: 4px; /* button keycap bottom edge */
+
+  /* ---------- Layout ---------- */
+  --tg-max-width: 1280px;
+  --tg-gutter: 16px;
+  --tg-gutter-desktop: 32px;
+  --tg-topbar-h: 64px;
+  --tg-strip-h: 32px;
+  --tg-control-h: 44px;
+  --tg-chip-h: 24px;
+  --tg-row-h: 40px;
+  --tg-check-h: 36px;
+
+  /* ---------- Motion (CSS transitions only) ---------- */
+  --tg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tg-dur-fast: 120ms;
+  --tg-dur-rope: 700ms;
+  --tg-dur-snap: 440ms;
+  --tg-dur-expand: 240ms;  /* past-market row expanding */
+  --tg-stagger: 60ms;      /* verify rows resolving */
+
+  /* =================== LIGHT THEME (default) =================== */
+  --tg-page: #E9ECF1;        /* muted cool grey, never white */
+  --tg-page-wash:            /* team-tinted atmosphere at the top of the page */
+    radial-gradient(900px 420px at 8% -80px, rgba(240,97,79,0.16), transparent 70%),
+    radial-gradient(900px 420px at 92% -80px, rgba(9,90,104,0.14), transparent 70%);
+  --tg-card: #FCFCFD;
+  --tg-card-sunk: #F2F4F7;   /* wells, inputs, zebra, expanded rows */
+  --tg-card-border: transparent;
+  --tg-elev: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px rgba(16,24,40,0.06);
+  --tg-band: #0F161E;        /* primary buttons, number boxes, tooltip */
+  --tg-band-ink: #EDF1F5;
+  --tg-band-key: #000000;
+  --tg-band-hover: #263241;
+  --tg-line: #E1E5EB;
+  --tg-line-strong: #0B0F14;
+
+  --tg-ink: #0B0F14;    /* 19.5:1 on card */
+  --tg-ink-2: #4A5465;  /* 7.7:1 on card */
+  --tg-ink-3: #7B8595;  /* 3.7:1: 12px+ caps labels and axis ticks only, never sentences */
+  --tg-ink-inverse: #FFFFFF;
+
+  /* Teams: positions fixed, A left, B right */
+  --tg-side-a: #F0614F;       /* text only at 20px+ bold (3.2:1 on card) */
+  --tg-side-a-ink: #0B0F14;   /* 6.0:1 on side-a */
+  --tg-side-a-key: #C9483A;
+  --tg-side-a-soft: #FDE6E1;
+  --tg-side-a-glow: #FF9F8F;  /* bubble centre, chart highlight */
+  --tg-side-b: #095A68;       /* text OK at any size (7.8:1) */
+  --tg-side-b-ink: #FFFFFF;
+  --tg-side-b-key: #06404A;
+  --tg-side-b-soft: #DCEEF0;
+  --tg-side-b-glow: #3E97A6;
+
+  /* THE ONE IDEA: proven on-chain. Fill only, ink on top (14.6:1). Never text (1.3:1). */
+  --tg-proven: #C5F03A;
+  --tg-proven-ink: #0B0F14;
+  --tg-proven-edge: #9CC21F;
+  --tg-proven-soft: #F1FBD3;  /* verdict panel background ONLY when every check passed */
+
+  /* Chart fills: side colour fading to nothing. Used by the race chart only. */
+  --tg-fill-a-top: rgba(240,97,79,0.30);
+  --tg-fill-b-top: rgba(9,90,104,0.26);
+  --tg-grid: #E6E9EE;         /* chart gridlines */
+
+  /* Patterns (state textures) */
+  --tg-dither-dot: #7B8595;
+  --tg-dither: radial-gradient(var(--tg-dither-dot) 1px, transparent 1.2px) 0 0 / 4px 4px; /* PROVING */
+  --tg-hatch-line: #7B8595;
+  --tg-hatch: repeating-linear-gradient(45deg, var(--tg-hatch-line) 0 2px, transparent 2px 8px); /* VOID / FAIL / seeded */
+  --tg-rope-braid: repeating-linear-gradient(-60deg, rgba(255,255,255,0.35) 0 4px, transparent 4px 8px);
+  --tg-rope-base: #C9CFD8;    /* rope outside the lead segment */
+
+  --tg-focus: 2px solid var(--tg-line-strong);
+  --tg-focus-offset: 2px;
+
+  color-scheme: light;
+}
+
+/* ==================== DARK THEME: deep slate, never black ==================== */
+html[data-theme="dark"] {
+  --tg-page: #0E151D;
+  --tg-page-wash:
+    radial-gradient(900px 420px at 8% -80px, rgba(255,138,122,0.10), transparent 70%),
+    radial-gradient(900px 420px at 92% -80px, rgba(43,168,184,0.10), transparent 70%);
+  --tg-card: #17212C;
+  --tg-card-sunk: #121A23;
+  --tg-card-border: #253241;
+  --tg-elev: none;
+  --tg-band: #EDF1F5;        /* in dark, primary buttons invert to light */
+  --tg-band-ink: #0B0F14;
+  --tg-band-key: #9AA6B4;
+  --tg-band-hover: #FFFFFF;
+  --tg-line: #253241;
+  --tg-line-strong: #EDF1F5;
+
+  --tg-ink: #EDF1F5;
+  --tg-ink-2: #A3AEBB;
+  --tg-ink-3: #74808E;
+  --tg-ink-inverse: #0B0F14;
+
+  --tg-side-a: #FF8A7A;
+  --tg-side-a-ink: #0B0F14;
+  --tg-side-a-key: #D96A5B;
+  --tg-side-a-soft: #3A2328;
+  --tg-side-a-glow: #FFB3A8;
+  --tg-side-b: #2BA8B8;
+  --tg-side-b-ink: #0B0F14;
+  --tg-side-b-key: #1D7D89;
+  --tg-side-b-soft: #15343B;
+  --tg-side-b-glow: #6FD0DC;
+
+  --tg-proven: #C5F03A;
+  --tg-proven-ink: #0B0F14;
+  --tg-proven-edge: #9CC21F;
+  --tg-proven-soft: #1F2A1A;
+
+  --tg-fill-a-top: rgba(255,138,122,0.28);
+  --tg-fill-b-top: rgba(43,168,184,0.26);
+  --tg-grid: #202B37;
+
+  --tg-dither-dot: #74808E;
+  --tg-hatch-line: #74808E;
+  --tg-rope-braid: repeating-linear-gradient(-60deg, rgba(11,15,20,0.35) 0 4px, transparent 4px 8px);
+  --tg-rope-base: #334252;
+
+  color-scheme: dark;
+}
+
+/* Follow the OS until the user picks. The toggle sets data-theme explicitly.
+   Implementation: on first paint, an inline script in <head> sets data-theme from
+   localStorage (try/catch) or matchMedia('(prefers-color-scheme: dark)'). That keeps one
+   source of truth for dark values (the block above) instead of duplicating it here. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root, html[data-theme="dark"] {
+    --tg-dur-fast: 0ms; --tg-dur-rope: 0ms; --tg-dur-snap: 0ms; --tg-dur-expand: 0ms; --tg-stagger: 0ms;
+  }
+}
+
+/* ---------- Base (the only global styles) ---------- */
+html { background: var(--tg-page); }
+body {
+  margin: 0;
+  background: var(--tg-page-wash), var(--tg-page);
+  background-repeat: no-repeat;
+  color: var(--tg-ink);
+  font-family: var(--tg-font);
+  font-size: var(--tg-text-16);
+  line-height: var(--tg-leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: var(--tg-focus); outline-offset: var(--tg-focus-offset); }
+.tg-num { font-family: var(--tg-font-mono); font-variant-numeric: tabular-nums; }
+.tg-caps {
+  font-family: var(--tg-font);
+  font-weight: 700;
+  font-stretch: var(--tg-semiwide);
+  font-size: var(--tg-text-12);
+  text-transform: uppercase;
+  letter-spacing: var(--tg-track-caps);
+}
+.tg-score {
+  font-family: var(--tg-font);
+  font-weight: 700;
+  font-stretch: var(--tg-wide);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: var(--tg-leading-tight);
+}

@@ -4,6 +4,8 @@ import { PublicKey } from '@solana/web3.js';
 import { bufferPda, configPda, decodeConfig, decodeMarket, decodePosition, marketPda, positionPda, PROGRAM, snapshotEvent, type Config, type Market, type Position } from './tug.ts';
 
 const PUBLIC_RPC = 'https://api.devnet.solana.com';
+/** The two wallets that place the team's starter bets (keeper/src/seeder.ts). Public addresses. */
+const SEEDS = ['64VDr3jAbsLeZQjQ4DrcjAkuK1gtf7CvcNkh9cy6ziro', 'CoBNH9mRksn2zom8DRF29UDcHXdHmvemgXVK3Uzw1bpY'].map(k => new PublicKey(k));
 
 async function rpc(method: string, ...params: unknown[]): Promise<any> {
   let last: unknown;
@@ -42,7 +44,18 @@ const loadMarkets = cached(5_000, async (): Promise<Market[]> => {
   const { default: bs58 } = await import('./base58.ts');
   const { DISC } = await import('./tug.ts');
   const rows = await rpc('getProgramAccounts', PROGRAM.toBase58(), { encoding: 'base64', commitment: 'confirmed', filters: [{ memcmp: { offset: 0, bytes: bs58(Uint8Array.from(DISC['account:Market'])) } }] });
-  return rows.map((r: any) => decodeMarket(r.pubkey, bytes(r.account))).sort((x: Market, y: Market) => y.lockTs - x.lockTs).slice(0, 60);
+  const ms: Market[] = rows.map((r: any) => decodeMarket(r.pubkey, bytes(r.account))).sort((x: Market, y: Market) => y.lockTs - x.lockTs).slice(0, 60);
+  // The team's starter bets, so the pool bar can show them apart (disclosed in the app and README).
+  const keys = ms.flatMap(m => SEEDS.map(s => positionPda(new PublicKey(m.address), s).toBase58()));
+  for (let i = 0; i < keys.length; i += 100) {
+    const { value } = await rpc('getMultipleAccounts', keys.slice(i, i + 100), { encoding: 'base64', commitment: 'confirmed' });
+    value.forEach((v: any, j: number) => {
+      if (!v) return;
+      const m = ms[Math.floor((i + j) / SEEDS.length)], p = decodePosition(m.id, bytes(v)), k = p.side === 0 ? 'seedA' : 'seedB';
+      m[k] = String(BigInt(m[k] ?? 0) + BigInt(p.amount));
+    });
+  }
+  return ms;
 }, true);
 const loadConfig = cached(60_000, async (): Promise<Config> => decodeConfig(bytes((await rpc('getAccountInfo', configPda().toBase58(), { encoding: 'base64', commitment: 'confirmed' })).value)), true);
 
@@ -86,6 +99,28 @@ export async function getPrices(m: Market): Promise<Prices> {
 }
 
 export type Snapshot = { kind: 'open' | 'close'; ts: number; attestor: string; tx: string };
+export type Settlement = { kind: 'settle' | 'void'; tx: string };
+const settleCache = new Map<string, Settlement>();
+
+/** The transaction that settled or voided this market. It never changes once found. */
+export async function getSettlement(m: Market): Promise<Settlement | undefined> {
+  if (m.state === 0) return undefined;
+  const hit = settleCache.get(m.id);
+  if (hit) return hit;
+  let before: string | undefined;
+  for (let page = 0; page < 4; page++) {
+    const sigs: any[] = await rpc('getSignaturesForAddress', m.address, { limit: 50, before, commitment: 'confirmed' });
+    for (const s of sigs.filter(x => !x.err)) {
+      const logs: string[] = (await rpc('getTransaction', s.signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }))?.meta?.logMessages ?? [];
+      const kind = logs.includes('Program log: Instruction: Settle') ? 'settle' : logs.includes('Program log: Instruction: VoidIfStale') ? 'void' : undefined;
+      if (kind) { const found: Settlement = { kind, tx: s.signature }; settleCache.set(m.id, found); return found; }
+      if (logs.some(l => /Instruction: (Enter|CreateMarket)/.test(l))) return undefined; // older than any settlement
+    }
+    if (sigs.length < 50) return undefined;
+    before = sigs.at(-1).signature;
+  }
+  return undefined;
+}
 const snapshotCache = new Map<string, Snapshot>();
 
 /** The transactions that recorded this market's proven prices. They never change once found. */
@@ -123,3 +158,50 @@ export function limited(req: Request): boolean {
 /** A market id is a u64. */
 export const validId = (s: string | null): s is string => !!s && /^\d{1,20}$/.test(s) && BigInt(s) < 2n ** 64n;
 export const problem = (status: number, error: string) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
+
+// ---- race chart (design doc §8.1)
+
+export type { Race } from './race.ts';
+const raceCache = new Map<string, { race: import('./race.ts').Race; at: number }>();
+
+async function coinChart(id: string, from: number, to: number): Promise<[number, number][]> {
+  const r = await fetch(`https://pro-api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}&precision=full`, { cache: 'no-store', headers: { 'x-cg-pro-api-key': process.env.COINGECKO_API_KEY ?? '', accept: 'application/json' }, signal: AbortSignal.timeout(8_000) });
+  if (!r.ok) throw new Error(`CoinGecko answered ${r.status}`);
+  const j: any = await r.json();
+  return (j.prices ?? []).map(([ms, p]: [number, number]) => [Math.floor(ms / 1000), p] as [number, number]).filter(([, p]: [number, number]) => p > 0);
+}
+
+/** The proven starting prices, in USD: from the account while live, from the opening proof once the program has cleared them. */
+async function startPrices(m: Market): Promise<number[] | undefined> {
+  if (m.openPrices.every(p => p !== '0')) return m.openPrices.map(p => Number(p) / 1e18);
+  const { Connection } = await import('@solana/web3.js'), { findSnapshot, pricesIn, parseE18 } = await import('./verify.ts');
+  const snap = await findSnapshot(new Connection(process.env.SOLANA_RPC_URL || PUBLIC_RPC, 'confirmed'), m, 0);
+  if (!snap) return undefined;
+  const prices = pricesIn(snap.claim);
+  return [...m.a.ids, ...m.b.ids].map(id => Number(parseE18(prices.get(id) ?? '0')) / 1e18);
+}
+
+/** Each basket's return every 5 minutes. Settled markets never change; live ones are rebuilt at most every 5 minutes. */
+export async function getRace(m: Market): Promise<{ race: import('./race.ts').Race; immutable: boolean }> {
+  const { buildRace, pinFinal } = await import('./race.ts');
+  const done = m.state !== 0, hit = raceCache.get(m.id), now = Math.floor(Date.now() / 1000);
+  if (hit && (done || now - hit.at < 300)) return { race: hit.race, immutable: done };
+  const base = { points: [], end: m.endTs, lock: m.lockTs, at: now };
+  if (!m.openTs) return { race: base, immutable: false };
+  const start = await startPrices(m);
+  if (!start || start.some(p => !(p > 0))) return { race: base, immutable: false };
+  const ids = [...m.a.ids, ...m.b.ids], to = Math.min(now, m.closeTs || m.endTs), charts: Record<string, [number, number][]> = {};
+  for (let i = 0; i < ids.length; i += 5) {
+    const got = await Promise.allSettled(ids.slice(i, i + 5).map(id => coinChart(id, m.openTs - 600, to + 600)));
+    got.forEach((g, k) => { charts[ids[i + k]] = g.status === 'fulfilled' ? g.value : []; });
+  }
+  if (Object.values(charts).every(c => !c.length)) throw new Error('CoinGecko returned no charts');
+  let points = buildRace(m.a, m.b, start, charts, m.openTs, to);
+  const final = m.closeTs ? { t: m.closeTs, a: Number(m.rA) / 1e18, b: Number(m.rB) / 1e18 } : undefined;
+  if (final) points = pinFinal(points, final);
+  const race = { points, start: m.openTs, end: m.endTs, lock: m.lockTs, final, at: now };
+  if (raceCache.size > 100) raceCache.clear();
+  // A settled market is cached for good only if every coin answered.
+  if (!done || Object.values(charts).every(c => c.length)) raceCache.set(m.id, { race, at: now });
+  return { race, immutable: done && Object.values(charts).every(c => c.length) };
+}

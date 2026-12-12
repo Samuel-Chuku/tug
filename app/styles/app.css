@@ -1,0 +1,322 @@
+/* Tug component styles. Values come from tokens.css only (design system: .claude/skills/tug-ui). */
+
+* { box-sizing: border-box; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+img { display: block; }
+.tg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tg-muted { color: var(--tg-ink-2); }
+.tg-faint { color: var(--tg-ink-3); }
+.tg-mono { font-family: var(--tg-font-mono); font-variant-numeric: tabular-nums; }
+.tg-small { font-size: var(--tg-text-12); }
+.tg-row { display: flex; align-items: center; gap: var(--tg-s-2); flex-wrap: wrap; }
+.tg-spread { display: flex; align-items: center; justify-content: space-between; gap: var(--tg-s-3); flex-wrap: wrap; }
+.tg-link { color: var(--tg-ink-2); text-underline-offset: 2px; }
+.tg-link:hover { color: var(--tg-ink); }
+
+/* ---------- 1. Shell ---------- */
+.tg-strip {
+  min-height: var(--tg-strip-h); padding-top: var(--tg-s-1); padding-bottom: var(--tg-s-1); flex-wrap: wrap; border-bottom: var(--tg-border-hair) solid var(--tg-line);
+  display: flex; align-items: center; justify-content: center; gap: var(--tg-s-2);
+  font-size: var(--tg-text-12); color: var(--tg-ink-2); padding: 0 var(--tg-gutter); text-align: center;
+}
+.tg-strip a { color: var(--tg-ink-2); }
+.tg-hatch-sq { display: inline-block; vertical-align: -1px; margin-right: var(--tg-s-1); width: 12px; height: 12px; border-radius: var(--tg-r-bar); background: var(--tg-hatch); flex: none; }
+.tg-top { max-width: var(--tg-max-width); margin: 0 auto; padding: 0 var(--tg-gutter); min-height: var(--tg-topbar-h); display: flex; align-items: center; gap: var(--tg-s-8); }
+.tg-wordmark { display: flex; align-items: center; gap: var(--tg-s-2); text-decoration: none; font-weight: 800; font-stretch: var(--tg-wide); font-size: var(--tg-text-24); letter-spacing: -0.01em; }
+.tg-wordmark i { width: 28px; height: 6px; border-radius: var(--tg-r-bar); background: linear-gradient(90deg, var(--tg-side-a) 50%, var(--tg-side-b) 50%); }
+.tg-nav { display: flex; gap: var(--tg-s-1); }
+.tg-nav a { height: 36px; padding: 0 var(--tg-s-3); border-radius: var(--tg-r-control); display: inline-flex; align-items: center; font-size: var(--tg-text-14); font-weight: 500; color: var(--tg-ink-2); text-decoration: none; border: var(--tg-border-hair) solid transparent; white-space: nowrap; }
+.tg-nav a:hover { color: var(--tg-ink); }
+.tg-nav a[aria-current="page"] { background: var(--tg-card); box-shadow: var(--tg-elev); border-color: var(--tg-card-border); color: var(--tg-ink); }
+.tg-top-right { margin-left: auto; display: flex; align-items: center; gap: var(--tg-s-3); }
+.tg-main { max-width: var(--tg-max-width); margin: 0 auto; padding: var(--tg-s-4) var(--tg-gutter) var(--tg-s-16); display: grid; gap: var(--tg-s-3); }
+.tg-grid { display: grid; gap: var(--tg-s-3); align-items: start; }
+.tg-col { display: grid; gap: var(--tg-s-3); min-width: 0; }
+.tg-footer { max-width: var(--tg-max-width); margin: 0 auto; padding: 0 var(--tg-gutter) var(--tg-s-8); font-size: var(--tg-text-12); color: var(--tg-ink-2); display: flex; gap: var(--tg-s-4); flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .tg-top { flex-wrap: wrap; gap: var(--tg-s-3); padding-top: var(--tg-s-2); padding-bottom: var(--tg-s-2); }
+  .tg-nav { order: 3; width: 100%; overflow-x: auto; }
+  .tg-seg-label { display: none; }
+}
+@media (min-width: 768px) {
+  .tg-top, .tg-main, .tg-footer { padding-left: var(--tg-gutter-desktop); padding-right: var(--tg-gutter-desktop); }
+  .tg-main, .tg-grid, .tg-col { gap: var(--tg-s-4); }
+  .tg-seg-icon { display: none; }
+}
+@media (min-width: 1024px) { .tg-grid { grid-template-columns: minmax(0, 1fr) 380px; } }
+/* Phones and tablets: one column in the order of components.md §18 (rope, your bet, line-ups, your bets, how it works). */
+@media (max-width: 1023px) { .tg-col { display: contents; } .tg-col > * { order: var(--tg-order, 0); } }
+
+/* ---------- 2. Card, icon tile, well ---------- */
+.tg-card { background: var(--tg-card); border-radius: var(--tg-r-card); box-shadow: var(--tg-elev); border: var(--tg-border-hair) solid var(--tg-card-border); min-width: 0; }
+.tg-card-head { padding: var(--tg-s-5) var(--tg-s-6) 0; display: flex; align-items: center; gap: var(--tg-s-3); }
+.tg-card-title { font-weight: 650; font-size: 18px; letter-spacing: -0.01em; line-height: var(--tg-leading-snug); }
+.tg-card-sub { font-size: 13px; color: var(--tg-ink-2); }
+.tg-card-head-right { margin-left: auto; display: flex; gap: var(--tg-s-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.tg-card-body { padding: var(--tg-s-5) var(--tg-s-6) var(--tg-s-6); }
+@media (max-width: 767px) { .tg-card-head { padding: var(--tg-s-4) var(--tg-s-4) 0; flex-wrap: wrap; } .tg-card-body { padding: var(--tg-s-4); } }
+.tg-tile { width: 36px; height: 36px; border-radius: 10px; background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); display: grid; place-items: center; flex: none; }
+.tg-tile svg { width: 20px; height: 20px; }
+.tg-well { background: var(--tg-card-sunk); border-radius: var(--tg-r-inner); padding: 14px; }
+.tg-hair { border: 0; border-top: var(--tg-border-hair) solid var(--tg-line); margin: var(--tg-s-5) 0; }
+
+/* ---------- 3. Controls, chips, proof pill ---------- */
+.tg-btn {
+  height: var(--tg-control-h); border-radius: var(--tg-r-control); padding: 0 var(--tg-s-4); border: 0; cursor: pointer;
+  font-weight: 700; font-stretch: var(--tg-semiwide); font-size: 13px; text-transform: uppercase; letter-spacing: var(--tg-track-caps);
+  background: var(--tg-band); color: var(--tg-band-ink); box-shadow: inset 0 calc(-1 * var(--tg-border-key)) 0 var(--tg-band-key);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--tg-s-2); text-decoration: none; padding-bottom: var(--tg-border-key);
+  transition: background var(--tg-dur-fast) var(--tg-ease), transform var(--tg-dur-fast) var(--tg-ease);
+}
+.tg-btn:hover:not(:disabled) { background: var(--tg-band-hover); }
+.tg-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--tg-band-key); padding-bottom: 2px; }
+.tg-btn:disabled { background: var(--tg-card-sunk); color: var(--tg-ink-3); box-shadow: none; padding-bottom: 0; cursor: not-allowed; }
+.tg-btn-2 { background: var(--tg-card); color: var(--tg-ink); border: var(--tg-border-hair) solid var(--tg-line); box-shadow: inset 0 -3px 0 var(--tg-line); padding-bottom: 3px; }
+.tg-btn-2:hover:not(:disabled) { background: var(--tg-card-sunk); }
+.tg-btn-2:active:not(:disabled) { box-shadow: inset 0 -1px 0 var(--tg-line); padding-bottom: 1px; }
+.tg-btn-sm { height: 36px; font-size: var(--tg-text-12); padding-left: var(--tg-s-3); padding-right: var(--tg-s-3); }
+.tg-btn-full { width: 100%; }
+.tg-side-btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tg-s-2); margin: var(--tg-s-4) 0 var(--tg-s-3); }
+.tg-btn-a, .tg-btn-b { height: 48px; justify-content: flex-start; padding-left: var(--tg-s-3); text-align: left; min-width: 0; }
+.tg-btn-a span:last-child, .tg-btn-b span:last-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; font-size: var(--tg-text-12); }
+.tg-btn-a:hover:not(:disabled) { box-shadow: inset 0 -4px 0 var(--tg-side-a-key), inset 0 0 0 2px var(--tg-side-a-key); }
+.tg-btn-b:hover:not(:disabled) { box-shadow: inset 0 -4px 0 var(--tg-side-b-key), inset 0 0 0 2px var(--tg-side-b-key); }
+.tg-btn-a { background: var(--tg-side-a); color: var(--tg-side-a-ink); box-shadow: inset 0 -4px 0 var(--tg-side-a-key); }
+.tg-btn-b { background: var(--tg-side-b); color: var(--tg-side-b-ink); box-shadow: inset 0 -4px 0 var(--tg-side-b-key); }
+.tg-btn-a[aria-pressed="true"], .tg-btn-b[aria-pressed="true"] { outline: 2px solid var(--tg-ink); outline-offset: -6px; }
+.tg-btn-a .tg-badge, .tg-btn-b .tg-badge { background: rgba(255,255,255,0.35); color: inherit; }
+
+.tg-seg { display: inline-flex; background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); border-radius: var(--tg-r-control); padding: 2px; }
+.tg-seg button { height: 28px; padding: 0 10px; border-radius: var(--tg-r-chip); border: 0; background: transparent; color: var(--tg-ink-3); cursor: pointer; font-weight: 700; font-stretch: var(--tg-semiwide); font-size: 11px; letter-spacing: var(--tg-track-caps); }
+.tg-seg button[aria-pressed="true"] { background: var(--tg-card); box-shadow: var(--tg-elev); color: var(--tg-ink); }
+
+.tg-input { height: 48px; border-radius: var(--tg-r-control); background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); display: flex; align-items: center; gap: var(--tg-s-2); padding: 0 var(--tg-s-3); }
+.tg-input:focus-within { border-color: var(--tg-line-strong); }
+.tg-input input { flex: 1; min-width: 0; border: 0; background: transparent; text-align: right; font-family: var(--tg-font-mono); font-weight: 600; font-size: var(--tg-text-20); outline: none; }
+.tg-input[aria-invalid="true"] { background: var(--tg-card-sunk); box-shadow: inset 4px 0 0 var(--tg-ink); }
+.tg-quick { display: flex; gap: var(--tg-s-2); margin-top: var(--tg-s-2); }
+.tg-quick button { height: 32px; min-width: 44px; padding: 0 var(--tg-s-2); border-radius: var(--tg-r-chip); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); font-family: var(--tg-font-mono); font-size: 13px; cursor: pointer; }
+.tg-quick button[aria-pressed="true"] { border-color: var(--tg-ink); }
+
+.tg-chip { height: var(--tg-chip-h); border-radius: var(--tg-r-chip); padding: 0 var(--tg-s-2); display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-stretch: var(--tg-semiwide); font-size: 11px; text-transform: uppercase; letter-spacing: var(--tg-track-caps); white-space: nowrap; }
+.tg-chip-live { background: var(--tg-band); color: var(--tg-band-ink); }
+.tg-chip-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tg-band-ink); animation: tg-blink 1s steps(2) infinite; }
+@keyframes tg-blink { 50% { opacity: 0; } }
+.tg-chip-clock { background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); font-family: var(--tg-font-mono); font-weight: 600; font-size: var(--tg-text-12); font-stretch: normal; letter-spacing: 0; }
+.tg-chip-est { border: 1.5px dashed var(--tg-ink-3); color: var(--tg-ink-2); }
+.tg-chip-proving { background: var(--tg-dither), var(--tg-card-sunk); color: var(--tg-ink); }
+.tg-chip-proving span { background: var(--tg-card-sunk); padding: 0 var(--tg-s-1); border-radius: var(--tg-r-bar); }
+.tg-chip-void { background: var(--tg-hatch), var(--tg-card); padding: 3px; }
+.tg-chip-void span { background: var(--tg-ink); color: var(--tg-card); border-radius: 4px; height: 100%; padding: 0 6px; display: inline-flex; align-items: center; }
+.tg-chip-open { border: 1.5px solid var(--tg-ink); color: var(--tg-ink); }
+@media (prefers-reduced-motion: reduce) { .tg-chip-live::before { animation: none; } }
+
+.tg-pill { height: 32px; border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); overflow: hidden; display: inline-flex; align-items: stretch; text-decoration: none; color: var(--tg-ink); flex: none; max-width: 100%; }
+.tg-pill-seal { width: 32px; background: var(--tg-proven); display: grid; place-items: center; flex: none; }
+.tg-pill-seal svg { width: 16px; height: 16px; }
+.tg-pill-label { padding: 0 10px; display: flex; align-items: center; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.tg-pill-tx { padding: 0 10px; display: flex; align-items: center; gap: var(--tg-s-1); border-left: var(--tg-border-hair) solid var(--tg-line); font-family: var(--tg-font-mono); font-size: var(--tg-text-12); color: var(--tg-ink-2); white-space: nowrap; }
+.tg-pill-tx i { font-style: normal; display: inline-block; transition: transform var(--tg-dur-fast) var(--tg-ease); }
+.tg-pill:hover { border-color: var(--tg-ink); }
+.tg-pill:hover .tg-pill-label { text-decoration: underline; }
+.tg-pill:hover .tg-pill-tx i { transform: translate(2px, -2px); }
+.tg-pill-sm { height: 24px; }
+.tg-pill-sm .tg-pill-seal { width: 24px; }
+.tg-pill-sm .tg-pill-seal svg { width: 12px; height: 12px; }
+.tg-pill-sm .tg-pill-label { font-size: var(--tg-text-12); padding: 0 var(--tg-s-2); }
+.tg-pill-sm .tg-pill-tx { padding: 0 var(--tg-s-2); }
+
+.tg-badge { width: 20px; height: 20px; border-radius: 5px; display: inline-grid; place-items: center; flex: none; font-weight: 700; font-stretch: var(--tg-semiwide); font-size: var(--tg-text-12); line-height: 1; }
+.tg-badge-a { background: var(--tg-side-a); color: var(--tg-side-a-ink); }
+.tg-badge-b { background: var(--tg-side-b); color: var(--tg-side-b-ink); }
+
+/* ---------- 4. Rope card ---------- */
+.tg-rope { position: relative; height: 96px; margin-top: var(--tg-s-5); --x: 50%; }
+.tg-rope-hand { position: absolute; top: 36px; width: 16px; height: 24px; border-radius: 4px; }
+.tg-rope-hand-a { left: 24px; background: var(--tg-side-a); }
+.tg-rope-hand-b { right: 24px; background: var(--tg-side-b); }
+.tg-rope-line { position: absolute; left: 40px; right: 40px; top: 44px; height: 8px; border-radius: var(--tg-r-bar); background: var(--tg-rope-base); overflow: hidden; }
+.tg-rope-lead { position: absolute; top: 44px; height: 8px; transition: left var(--tg-dur-rope) var(--tg-ease), width var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope-lead-a { background: var(--tg-side-a); }
+.tg-rope-lead-b { background: var(--tg-side-b); }
+.tg-rope-braidwrap { position: absolute; left: 40px; right: 40px; top: 44px; height: 8px; border-radius: var(--tg-r-bar); overflow: hidden; }
+.tg-rope-braid { position: absolute; inset: 0; background: var(--tg-rope-braid); }
+.tg-rope-tie { position: absolute; left: calc(50% - 8px); top: 28px; width: 16px; height: 40px; border-radius: 4px; background: var(--tg-card-sunk); }
+.tg-rope-tie::after { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; border-left: 2px dashed var(--tg-ink-3); }
+.tg-rope-knot { position: absolute; top: 36px; left: var(--x); width: 24px; height: 24px; margin-left: -12px; border-radius: 5px; background: var(--tg-ink); border: 2px solid var(--tg-card); transition: left var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope-pennant { position: absolute; top: 0; left: var(--x); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; transition: left var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope-pennant b { height: 26px; border-radius: var(--tg-r-chip); padding: 0 10px; display: inline-flex; align-items: center; font-family: var(--tg-font-mono); font-weight: 600; font-size: var(--tg-text-12); white-space: nowrap; background: var(--tg-card); }
+.tg-rope-pennant i { width: 2px; height: 12px; background: var(--tg-ink); }
+.tg-pen-open { border: 1.5px solid var(--tg-ink); }
+.tg-pen-est { border: 1.5px dashed var(--tg-ink-3); }
+.tg-pen-proven { background: var(--tg-proven) !important; color: var(--tg-proven-ink); font-family: var(--tg-font) !important; font-weight: 700 !important; font-stretch: var(--tg-semiwide); text-transform: uppercase; letter-spacing: var(--tg-track-caps); }
+.tg-pen-proving { background: var(--tg-dither), var(--tg-card-sunk) !important; }
+.tg-rope-proving .tg-rope-line, .tg-rope-proving .tg-rope-tie { background: var(--tg-dither), var(--tg-rope-base); }
+.tg-rope-proving .tg-rope-line { opacity: 0.5; }
+.tg-rope-frozen .tg-rope-line, .tg-rope-frozen .tg-rope-knot { opacity: 0.6; }
+.tg-rope-settled .tg-rope-knot, .tg-rope-settled .tg-rope-pennant, .tg-rope-settled .tg-rope-lead { transition-duration: var(--tg-dur-snap); }
+.tg-rope-slack svg { position: absolute; left: 40px; top: 32px; width: calc(100% - 80px); height: 48px; overflow: visible; }
+.tg-rope-slack path { fill: none; stroke: var(--tg-ink-3); stroke-width: 8; stroke-linecap: round; }
+.tg-rope-slack .tg-pen-void { position: absolute; left: 50%; top: 0; transform: translateX(-50%); }
+.tg-ticks { position: relative; height: 28px; }
+.tg-ticks span { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--tg-font-mono); font-size: 11px; color: var(--tg-ink-3); }
+.tg-ticks span::before { content: ""; width: 1px; height: 12px; background: var(--tg-line); }
+.tg-rope-note { display: flex; justify-content: space-between; align-items: center; gap: var(--tg-s-3); flex-wrap: wrap; font-size: 13px; color: var(--tg-ink-2); margin-top: var(--tg-s-2); }
+@media (max-width: 767px) { .tg-rope { height: 80px; } .tg-rope-hand { top: 28px; } .tg-rope-line, .tg-rope-lead, .tg-rope-braidwrap { top: 36px; } .tg-rope-tie { top: 20px; } .tg-rope-knot { top: 28px; } .tg-rope-pennant { top: -8px; } .tg-ticks span:nth-child(even) { display: none; } }
+
+/* ---------- 5. Scoreboard ---------- */
+.tg-score-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--tg-s-4); align-items: start; }
+.tg-plate { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tg-plate-b { align-items: flex-end; text-align: right; }
+.tg-plate-name { display: flex; align-items: center; gap: var(--tg-s-2); font-size: 13px; max-width: 100%; }
+.tg-plate-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-logos { display: flex; margin: 10px 0 var(--tg-s-3); }
+.tg-logos img, .tg-logos span { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--tg-card); background: var(--tg-card-sunk); margin-left: -6px; object-fit: cover; }
+.tg-logos > :first-child { margin-left: 0; }
+.tg-logos span { width: auto; min-width: 26px; padding: 0 4px; display: grid; place-items: center; font-family: var(--tg-font-mono); font-size: 10px; border-radius: 12px; color: var(--tg-ink-2); }
+.tg-big { font-size: var(--tg-text-52); letter-spacing: -0.03em; display: flex; align-items: center; gap: var(--tg-s-2); flex-wrap: wrap; }
+.tg-plate-b .tg-big { justify-content: flex-end; }
+.tg-big-box { padding: 6px 10px; border-radius: var(--tg-r-control); }
+.tg-big-win { background: var(--tg-proven); color: var(--tg-proven-ink); }
+.tg-big-lose { color: var(--tg-ink-2); }
+.tg-big-a { color: var(--tg-side-a); }
+.tg-big-b { color: var(--tg-side-b); }
+.tg-big small { font-size: var(--tg-text-12); font-stretch: var(--tg-semiwide); letter-spacing: var(--tg-track-caps); color: var(--tg-ink-3); }
+.tg-vs { align-self: end; color: var(--tg-ink-3); padding-bottom: var(--tg-s-3); }
+@media (max-width: 767px) { .tg-big { font-size: var(--tg-text-40); } .tg-score-grid { gap: var(--tg-s-2); } }
+@media (max-width: 479px) { .tg-big { font-size: 28px; } }
+
+/* ---------- 9. Pool split ---------- */
+.tg-pool-bar { display: flex; gap: 2px; height: 10px; margin: var(--tg-s-2) 0; }
+.tg-pool-bar i { border-radius: var(--tg-r-bar); min-width: 8px; }
+.tg-pool-a { background: var(--tg-side-a); }
+.tg-pool-b { background: var(--tg-side-b); }
+.tg-pool-seed-a { background: var(--tg-hatch), var(--tg-side-a); }
+.tg-pool-seed-b { background: var(--tg-hatch), var(--tg-side-b); }
+.tg-pool-empty { border: 1.5px dashed var(--tg-ink-3); }
+.tg-pool-legend { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--tg-s-3); font-size: 13px; color: var(--tg-ink-2); }
+.tg-pool-legend > :last-child { text-align: right; }
+.tg-pool-legend b { font-family: var(--tg-font-mono); font-weight: 600; color: var(--tg-ink); }
+@media (max-width: 767px) { .tg-pool-legend { grid-template-columns: 1fr 1fr; } .tg-pool-legend > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- 10. Bet form ---------- */
+.tg-clock-digits { font-family: var(--tg-font-mono); font-weight: 600; font-size: var(--tg-text-32); line-height: 1.2; }
+.tg-segs { display: flex; gap: 3px; margin: var(--tg-s-2) 0; }
+.tg-segs i { flex: 1; height: 14px; border-radius: var(--tg-r-bar); background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); }
+.tg-segs i.done { background: var(--tg-ink); border-color: var(--tg-ink); }
+.tg-segs i.now { background: var(--tg-dither), var(--tg-card-sunk); }
+.tg-payout { margin-top: var(--tg-s-4); display: grid; gap: var(--tg-s-2); }
+.tg-payout div { display: flex; justify-content: space-between; gap: var(--tg-s-3); font-size: var(--tg-text-14); color: var(--tg-ink-2); }
+.tg-payout b { white-space: nowrap; font-family: var(--tg-font-mono); font-weight: 600; color: var(--tg-ink); }
+.tg-payout div:first-child b { font-size: var(--tg-text-20); }
+.tg-note { font-size: var(--tg-text-12); color: var(--tg-ink-2); margin-top: var(--tg-s-2); }
+.tg-form-gap { margin-top: var(--tg-s-4); }
+
+/* ---------- 12. Transaction region ---------- */
+.tg-tx { min-height: 40px; margin-top: var(--tg-s-2); display: flex; align-items: center; gap: var(--tg-s-3); font-size: var(--tg-text-14); flex-wrap: wrap; }
+.tg-tx::before { content: ""; width: 4px; align-self: stretch; min-height: 24px; border-radius: var(--tg-r-bar); }
+.tg-tx-wait::before { background: var(--tg-dither); }
+.tg-tx-done::before { background: var(--tg-ink); }
+.tg-tx-fail::before { background: var(--tg-hatch); }
+.tg-tx > span { flex: 1; min-width: 200px; }
+
+/* ---------- 11, 13, 15, 16: lists ---------- */
+.tg-list > li { padding: var(--tg-s-3) 0; border-top: var(--tg-border-hair) solid var(--tg-line); display: flex; align-items: center; gap: var(--tg-s-3); }
+.tg-list > li:first-child { border-top: 0; padding-top: 0; }
+.tg-list-main { flex: 1; min-width: 0; }
+.tg-list-main a, .tg-list-main > b { display: block; font-size: var(--tg-text-14); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.tg-list-main a:hover { text-decoration: underline; }
+.tg-list-main span { font-family: var(--tg-font-mono); font-size: var(--tg-text-12); color: var(--tg-ink-2); }
+.tg-lost { color: var(--tg-ink-3); }
+.tg-num-box { width: 28px; height: 28px; border-radius: 7px; background: var(--tg-band); color: var(--tg-band-ink); font-family: var(--tg-font-mono); font-weight: 600; font-size: 13px; display: grid; place-items: center; flex: none; align-self: flex-start; }
+.tg-how b { display: block; font-size: var(--tg-text-14); font-weight: 650; }
+.tg-how p { font-size: 13px; color: var(--tg-ink-2); }
+.tg-table { width: 100%; border-collapse: collapse; font-size: var(--tg-text-14); }
+.tg-table th, .tg-table td:not(:first-child) { white-space: nowrap; }
+.tg-table th { text-align: left; height: 36px; color: var(--tg-ink-3); border-bottom: var(--tg-border-hair) solid var(--tg-line); }
+.tg-table td { height: 44px; border-bottom: var(--tg-border-hair) solid var(--tg-line); padding-right: var(--tg-s-3); }
+.tg-table td:last-child, .tg-table th:last-child { text-align: right; padding-right: 0; }
+.tg-table img { width: 20px; height: 20px; border-radius: 50%; display: inline-block; vertical-align: middle; margin-right: var(--tg-s-2); }
+.tg-wbar { display: inline-block; width: 48px; height: 4px; border-radius: var(--tg-r-bar); background: var(--tg-card-sunk); vertical-align: middle; margin-right: var(--tg-s-2); overflow: hidden; }
+.tg-wbar i { display: block; height: 100%; }
+.tg-lineup { display: grid; gap: var(--tg-s-4); }
+@media (min-width: 768px) { .tg-lineup { grid-template-columns: 1fr 1fr; } }
+.tg-timeline { display: grid; gap: var(--tg-s-4); border-left: 2px solid var(--tg-line); margin-left: 5px; padding-left: var(--tg-s-4); }
+.tg-timeline li { position: relative; }
+.tg-timeline li::before { content: ""; position: absolute; left: calc(-1 * var(--tg-s-4) - 7px); top: 4px; width: 12px; height: 12px; border-radius: 3px; background: var(--tg-ink); }
+.tg-timeline li.proven::before { background: var(--tg-proven); }
+.tg-timeline li.void::before { background: var(--tg-hatch), var(--tg-card); border: 1px solid var(--tg-ink-3); }
+.tg-timeline li.pending::before { background: var(--tg-dither), var(--tg-card-sunk); }
+.tg-timeline b { display: block; font-size: var(--tg-text-14); font-weight: 650; }
+.tg-timeline p { font-size: 13px; color: var(--tg-ink-2); }
+.tg-timeline .tg-pill { margin-top: var(--tg-s-2); }
+
+/* ---------- 14. Verify ---------- */
+.tg-verdict { margin-top: var(--tg-s-5); border-radius: var(--tg-r-inner); padding: 18px var(--tg-s-5); display: flex; gap: var(--tg-s-4); align-items: center; flex-wrap: wrap; background: var(--tg-card-sunk); }
+.tg-verdict-pass { background: var(--tg-proven-soft); border: var(--tg-border-hair) solid color-mix(in srgb, var(--tg-proven-edge) 45%, transparent); }
+.tg-verdict-fail { box-shadow: inset 4px 0 0 var(--tg-ink-3); background: var(--tg-card-sunk); position: relative; }
+.tg-verdict-fail::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: var(--tg-r-inner) 0 0 var(--tg-r-inner); background: var(--tg-hatch), var(--tg-card); }
+.tg-verdict-seal { width: 56px; height: 56px; flex: none; }
+.tg-verdict-x { width: 56px; height: 56px; border-radius: var(--tg-r-inner); background: var(--tg-ink); color: var(--tg-card); display: grid; place-items: center; font-size: var(--tg-text-24); font-weight: 700; flex: none; }
+.tg-verdict-text { flex: 1; min-width: 220px; }
+.tg-verdict-text b { display: block; font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+.tg-verdict-text span { font-size: var(--tg-text-14); color: var(--tg-ink-2); }
+.tg-verdict-segs { width: 220px; max-width: 100%; }
+.tg-verdict-segs > div { display: flex; gap: 2px; height: 20px; }
+.tg-verdict-segs i { flex: 1; border-radius: var(--tg-r-bar); background: var(--tg-card); border: var(--tg-border-hair) solid var(--tg-line); }
+.tg-verdict-segs i.run { background: var(--tg-ink); border-color: var(--tg-ink); }
+.tg-verdict-segs i.ok { background: var(--tg-proven); border-color: var(--tg-proven); }
+.tg-verdict-segs i.muted { background: var(--tg-ink-3); border-color: var(--tg-ink-3); }
+.tg-verdict-segs i.bad { background: var(--tg-hatch), var(--tg-card); }
+.tg-verdict-segs span { display: block; margin-top: var(--tg-s-1); font-family: var(--tg-font-mono); font-size: var(--tg-text-12); color: var(--tg-ink-2); text-align: right; }
+.tg-groups { display: grid; gap: var(--tg-s-6); margin-top: var(--tg-s-6); }
+@media (min-width: 960px) { .tg-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tg-group-head { display: flex; justify-content: space-between; padding-bottom: var(--tg-s-2); border-bottom: var(--tg-border-hair) solid var(--tg-ink); }
+.tg-check { min-height: var(--tg-check-h); border-bottom: var(--tg-border-hair) solid var(--tg-line); display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; font-size: var(--tg-text-14); padding: var(--tg-s-1) 0; }
+.tg-check-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; transition: background var(--tg-dur-fast) var(--tg-ease); }
+.tg-check-dot svg { width: 10px; height: 10px; }
+.tg-check-ok .tg-check-dot { background: var(--tg-proven); }
+.tg-check-wait .tg-check-dot { background: var(--tg-dither), var(--tg-card-sunk); }
+.tg-check-bad { background: linear-gradient(color-mix(in srgb, var(--tg-card) 80%, transparent), color-mix(in srgb, var(--tg-card) 80%, transparent)), var(--tg-hatch); }
+.tg-check-bad .tg-check-dot { background: var(--tg-ink); color: var(--tg-card); font-size: 11px; font-weight: 700; }
+.tg-check-wait span:not(.tg-check-dot) { color: var(--tg-ink-3); }
+.tg-check-val { font-family: var(--tg-font-mono); font-size: var(--tg-text-12); color: var(--tg-ink-3); white-space: nowrap; }
+.tg-check-why { grid-column: 2 / -1; font-size: 13px; color: var(--tg-ink-2); }
+.tg-trust { margin-top: var(--tg-s-5); display: grid; grid-template-columns: 1fr auto; gap: var(--tg-s-3); align-items: center; padding: 14px var(--tg-s-4); }
+.tg-trust p { font-size: 13px; color: var(--tg-ink-2); }
+.tg-trust p b { color: var(--tg-ink); }
+@media (max-width: 767px) { .tg-trust { grid-template-columns: 1fr; } }
+
+/* ---------- 17. Loading, error ---------- */
+.tg-dither-block { display: inline-block; min-width: 64px; height: 1em; border-radius: var(--tg-r-bar); background: var(--tg-dither); vertical-align: middle; }
+.tg-error { box-shadow: inset 4px 0 0 var(--tg-ink-3); padding: var(--tg-s-3) var(--tg-s-4); font-size: var(--tg-text-14); color: var(--tg-ink-2); position: relative; border-radius: var(--tg-r-inner); background: var(--tg-card-sunk); }
+.tg-error::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tg-hatch), var(--tg-card); border-radius: var(--tg-r-inner) 0 0 var(--tg-r-inner); }
+.tg-empty b { display: block; font-size: var(--tg-text-16); font-weight: 650; }
+.tg-empty p { font-size: var(--tg-text-14); color: var(--tg-ink-2); margin-top: var(--tg-s-1); }
+.tg-wallet-menu { position: absolute; right: 0; top: calc(100% + var(--tg-s-2)); z-index: 10; min-width: 240px; display: grid; gap: var(--tg-s-2); padding: var(--tg-s-3); }
+.tg-wallet-chip { height: 40px; border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); display: inline-flex; align-items: center; gap: var(--tg-s-2); padding: 0 var(--tg-s-3); font-family: var(--tg-font-mono); font-size: var(--tg-text-14); cursor: pointer; }
+.tg-wallet-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tg-ink); }
+.tg-wallet-chip em { font-style: normal; color: var(--tg-ink-3); }
+@media (max-width: 479px) { .tg-wallet-usdc, .tg-hide-xs { display: none; } .tg-top-right { gap: var(--tg-s-2); } }
+
+/* ---------- 6. Race chart ---------- */
+.tg-race { position: relative; width: 100%; }
+.tg-race svg { display: block; outline: none; touch-action: pan-y; }
+.tg-race svg:focus-visible { outline: var(--tg-focus); outline-offset: var(--tg-focus-offset); border-radius: var(--tg-r-bar); }
+.tg-axis { font-family: var(--tg-font-mono); font-size: 11px; fill: var(--tg-ink-3); }
+.tg-legend { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tg-text-12); color: var(--tg-ink-2); margin-right: var(--tg-s-1); }
+.tg-legend i, .tg-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: var(--tg-s-1); }
+.tg-tip i { margin: 0 6px 0 0; }
+.tg-sw-a { background: var(--tg-side-a); }
+.tg-sw-b { background: var(--tg-side-b); }
+.tg-sw-proven { background: var(--tg-proven); border-radius: 50% !important; }
+.tg-tip { position: absolute; min-width: 200px; background: var(--tg-card); border: var(--tg-border-hair) solid var(--tg-line); border-radius: var(--tg-r-inner); box-shadow: var(--tg-elev); padding: 10px var(--tg-s-3); pointer-events: none; display: grid; gap: var(--tg-s-1); }
+html[data-theme="dark"] .tg-tip { background: #1E2935; }
+.tg-tip-row { display: flex; justify-content: space-between; gap: var(--tg-s-3); font-size: 13px; }
+.tg-tip-row span { display: inline-flex; align-items: center; color: var(--tg-ink-2); }
+.tg-tip-row b { font-family: var(--tg-font-mono); font-weight: 500; }
+.tg-tip-gap { border-top: var(--tg-border-hair) solid var(--tg-line); padding-top: var(--tg-s-1); }
+.tg-tip-gap b { font-weight: 600; }

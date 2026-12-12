@@ -1,58 +1,148 @@
 'use client';
+/** Verify, as an audit report (components.md §14). Runs every check in the visitor's browser against Solana devnet. */
 import { useEffect, useState } from 'react';
 import { useConnection } from '@solana/wallet-adapter-react';
+import { percent } from '../lib/market.ts';
 import type { Market } from '../lib/tug.ts';
-import { groupChecks, type verifyInBrowser } from '../lib/verify.ts';
+import { groupChecks, type Check as Row, type verifyInBrowser } from '../lib/verify.ts';
+import { Check } from './icons.tsx';
+import type { Proofs } from './rope.tsx';
+import { Card, ProofPill } from './ui.tsx';
 
 type Result = Awaited<ReturnType<typeof verifyInBrowser>>;
+const STAGGER = 60;
 
-/** Rechecks this market in the visitor's browser. */
-export function Verify({ market: m }: { market: Market }) {
+/** Short labels for the report. The checks themselves are the CLI's, unchanged. */
+function label(name: string): string {
+  const exact: Record<string, string> = {
+    'this is the proof the market recorded': 'Same proof the market recorded',
+    'proof found on Solana': 'Proof found on Solana',
+    'recorded by the market': 'Recorded by the market',
+    'signed by an attestor the program trusts': 'Signed by a trusted attestor',
+    "that attestor is on Reclaim's published list": "Attestor on Reclaim's public list",
+    "the request was CoinGecko's price API, for exactly these 20 coins": 'CoinGecko price API, these 20 coins',
+    'that request was fixed when the market was created': 'Request fixed when market was made',
+    'prices proven within 15 minutes of the deadline': 'Prices proven within 15 min',
+    'proof reached Solana within 15 minutes of the deadline': 'Posted to Solana within 15 min',
+    'all 20 prices present': 'All 20 prices present',
+    'Settling was right: both sides had bets, and the gap was at least 0.01%': 'Both sides bet, gap at least 0.01%',
+    "Fee is within the program's 5% limit": 'Fee within the 5% limit',
+  };
+  if (exact[name]) return exact[name];
+  const ret = name.match(/^(.*): return matches the program's$/);
+  if (ret) return `${ret[1]} return recomputed`;
+  if (name.startsWith('Winner: ')) return 'Winner matches settlement';
+  return name;
+}
+const value = (c: Row) => {
+  if (!c.detail) return '';
+  if (/^0x[0-9a-f]{40}$/i.test(c.detail)) return `${c.detail.slice(0, 6)}…${c.detail.slice(-4)}`;
+  const s = c.detail.match(/^(-?\d+) s after$/);
+  if (s) { const n = Number(s[1]); return `+${Math.floor(n / 60)}m ${n % 60}s`; }
+  return c.detail.replace(/^-/, '−');
+};
+
+export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
   const { connection } = useConnection();
-  const [busy, setBusy] = useState(false), [result, setResult] = useState<Result>(), [failed, setFailed] = useState(false), [shown, setShown] = useState(0);
-  // Reveal the checks one by one, a fifth of a second apart; everything at once for people who prefer less motion.
+  const [busy, setBusy] = useState(false), [result, setResult] = useState<Result>(), [failed, setFailed] = useState(false), [shown, setShown] = useState(0), [at, setAt] = useState<string>(), [copied, setCopied] = useState(false);
+
   useEffect(() => {
     if (!result) return setShown(0);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setShown(result.checks.length);
     setShown(0);
-    const t = setInterval(() => setShown(n => (n >= result.checks.length ? (clearInterval(t), n) : n + 1)), 200);
+    const t = setInterval(() => setShown(n => (n >= result.checks.length ? (clearInterval(t), n) : n + 1)), STAGGER);
     return () => clearInterval(t);
   }, [result]);
-  if (!m.openTs && m.state === 0) return <p>You can verify this market once its starting prices are in.</p>;
-  const bad = result?.checks.filter(c => !c.ok).length ?? 0;
+
+  const run = async () => {
+    setBusy(true); setFailed(false); setResult(undefined); setCopied(false);
+    try { setResult(await (await import('../lib/verify.ts')).verifyInBrowser(connection, m.id)); setAt(new Date().toISOString().slice(11, 19) + ' UTC'); }
+    catch (e) { console.error(e); setFailed(true); }
+    setBusy(false);
+  };
+  const tx = (k: 'open' | 'close') => proofs?.snapshots.find(s => s.kind === k)?.tx;
+  const copy = async () => {
+    if (!result) return;
+    const lines = [`Tug market #${m.id}: ${m.a.label} vs ${m.b.label}`, `Checked ${at} from Solana devnet`, ...result.checks.map(c => `${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ` (${c.detail})` : ''}`), ...(['open', 'close'] as const).flatMap(k => (tx(k) ? [`${k === 'open' ? 'Starting' : 'Final'} prices tx: ${tx(k)}`] : [])), ...(proofs?.settlement ? [`Settle tx: ${proofs.settlement.tx}`] : []), 'Data by CoinGecko API'];
+    try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(true); } catch { setCopied(false); }
+  };
+
+  if (!m.openTs && m.state === 0) return (
+    <Card icon="seal" title="Verify this result" sub="Available once the starting prices are proven.">
+      <div className="tg-well tg-empty"><b>Nothing to check yet</b><p>The starting prices are proven just after betting closes.</p></div>
+    </Card>
+  );
+
+  const total = result?.checks.length ?? 0, done = !!result && shown >= total, bad = result?.checks.filter(c => !c.ok).length ?? 0;
+  const winner = m.state === 1 || (m.state === 3 && m.winner !== 255) ? (m.winner === 0 ? m.a.label : m.b.label) : undefined;
+  const gap = winner ? Math.abs(Number(m.rA) - Number(m.rB)) / 1e18 : 0;
+  let i = 0;
   return (
-    <section aria-label="Verify">
-      <h3>Verify it yourself</h3>
-      <p>Your browser reads the price proofs from Solana and redoes the maths, without asking our server.</p>
-      <button type="button" disabled={busy} onClick={async () => {
-        setBusy(true); setFailed(false); setResult(undefined);
-        try { setResult(await (await import('../lib/verify.ts')).verifyInBrowser(connection, m.id)); }
-        catch (e) { console.error(e); setFailed(true); }
-        setBusy(false);
-      }}>{busy ? 'Checking…' : result ? 'Check again' : 'Verify this market'}</button>
-      <div role="status">
-        {busy && <p>Reading proofs from Solana. This takes a few seconds.</p>}
-        {failed && <p>Solana devnet did not answer. Try again in a moment.</p>}
-        {result && (() => {
-          let i = 0;
-          const done = shown >= result.checks.length;
-          return (
-            <>
-              {groupChecks(result.checks).map(g => (
-                <section key={g.title} aria-label={g.title}>
-                  <h4>{g.title}</h4>
-                  <ul>{g.checks.map(c => (i++ < shown ? <li key={c.name} data-ok={c.ok}><strong>{c.ok ? 'PASS' : 'FAIL'}</strong> {c.name}{c.detail && !c.detail.startsWith('0x') && ` (${c.detail})`}</li> : null))}</ul>
-                </section>
-              ))}
-              {done && <p data-verdict={bad ? 'fail' : 'pass'}><strong>{bad ? `${bad} of ${result.checks.length} checks failed.` : `All ${result.checks.length} checks ${result.market.state === 0 ? 'so far ' : ''}pass.`}</strong></p>}
-              {done && !result.reclaimListed && <p>Reclaim&apos;s published attestor list could not be reached, so that check was skipped.</p>}
-              {done && result.market.state === 0 && <p>This market has not settled yet. Check again later for the full result.</p>}
-              {done && <p>You still rely on Reclaim&apos;s attestor, and on Tug&apos;s keeper for the exact moment it took each snapshot. Prices: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a></p>}
-            </>
-          );
-        })()}
-      </div>
-      <p>Or run <code>npm run verify -- {m.id}</code> from the repo.</p>
-    </section>
+    <Card icon="seal" title="Verify this result" sub="Your browser reads Solana devnet directly and re-runs every check. Nothing comes from Tug's servers."
+      right={result && <><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" onClick={() => void run()} disabled={busy}>Run again</button><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" onClick={() => void copy()}>{copied ? 'Copied ✓' : 'Copy report'}</button></>}>
+      {!result && (
+        <div className="tg-well">
+          <p className="tg-muted" style={{ marginBottom: 'var(--tg-s-3)' }}>The browser rebuilds both price proofs from Solana, checks who signed them and what they asked CoinGecko, then redoes the maths. {failed && 'Solana devnet did not answer. Try again in a moment.'}</p>
+          <button type="button" className="tg-btn" onClick={() => void run()} disabled={busy}>{busy ? 'Reading proofs from Solana…' : 'Verify this result →'}</button>
+          <p className="tg-note">Or run <code className="tg-mono">npm run verify -- {m.id}</code> from the repo.</p>
+        </div>
+      )}
+      {result && (
+        <div aria-live="polite">
+          <div className={`tg-verdict${done ? (bad ? ' tg-verdict-fail' : ' tg-verdict-pass') : ''}`}>
+            {done && !bad && <Seal />}
+            {done && bad > 0 && <span className="tg-verdict-x" aria-hidden="true">✕</span>}
+            <div className="tg-verdict-text">
+              <b>{!done ? 'Checking…' : bad ? 'Result does not check out' : result.market.state === 0 ? 'Checks so far pass' : 'Result verified'}</b>
+              {done && <span>{bad ? `${bad} of ${total} checks failed · see the marked rows` : `${total} of ${total} checks passed${winner ? ` · ${winner} won by ${percent(gap).replace('+', '')}` : ''} · checked at ${at}`}</span>}
+            </div>
+            <div className="tg-verdict-segs" aria-hidden="true">
+              <div>{result.checks.map((c, j) => <i key={j} className={j >= shown ? '' : !done ? 'run' : bad ? (c.ok ? 'muted' : 'bad') : 'ok'} />)}</div>
+              <span>{Math.min(shown, total)} / {total}</span>
+            </div>
+          </div>
+          <div className="tg-groups">
+            {groupChecks(result.checks).map(g => (
+              <section key={g.title} aria-label={g.title}>
+                <div className="tg-group-head"><h3 className="tg-caps">{g.title}</h3><span className="tg-mono tg-small tg-faint">{g.checks.filter(c => c.ok).length}/{g.checks.length}</span></div>
+                <ul>{g.checks.map(c => {
+                  const visible = i++ < shown, cls = !visible ? 'wait' : c.ok ? 'ok' : 'bad';
+                  return (
+                    <li key={c.name} className={`tg-check tg-check-${cls}`}>
+                      <span className="tg-check-dot" aria-hidden="true">{cls === 'ok' ? <Check width={3} /> : cls === 'bad' ? '✕' : null}</span>
+                      <span>{label(c.name)}<span className="tg-sr">{visible ? (c.ok ? ': passed' : ': failed') : ': checking'}</span></span>
+                      <span className="tg-check-val">{visible ? value(c) : ''}</span>
+                      {visible && !c.ok && c.detail && <span className="tg-check-why">Did not match: {c.detail}</span>}
+                    </li>
+                  );
+                })}</ul>
+              </section>
+            ))}
+          </div>
+          {done && !result.reclaimListed && <p className="tg-note">Reclaim&apos;s published attestor list could not be reached, so that check was skipped.</p>}
+          {done && result.market.state === 0 && <p className="tg-note">This market has not settled yet. Check again later for the full result.</p>}
+          <div className="tg-well tg-trust">
+            <p><b>What you still trust:</b> Reclaim&apos;s attestor signed honestly, and the keeper took each price at the moment it says. Everything else was checked here. Prices: <a className="tg-link" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a></p>
+            {done && !bad && <div className="tg-row">
+              {tx('open') && <ProofPill small tx={tx('open')!} label="Starting prices" />}
+              {tx('close') && <ProofPill small tx={tx('close')!} label="Final prices" />}
+              {proofs?.settlement && <ProofPill small tx={proofs.settlement.tx} label="Settled" />}
+            </div>}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** 24-point rosette in lime with a check (components.md §14). Shown only when every check passed. */
+function Seal() {
+  const pts = Array.from({ length: 48 }, (_, k) => { const a = (Math.PI * k) / 24 - Math.PI / 2, r = k % 2 ? 24.6 : 28; return `${28 + r * Math.cos(a)},${28 + r * Math.sin(a)}`; }).join(' ');
+  return (
+    <svg className="tg-verdict-seal" viewBox="0 0 56 56" aria-hidden="true">
+      <polygon points={pts} fill="var(--tg-proven)" />
+      <circle cx="28" cy="28" r="18.5" fill="none" stroke="var(--tg-proven-ink)" strokeOpacity="0.18" strokeWidth="1.5" />
+      <path d="M19 28.5l6 6 12-13" fill="none" stroke="var(--tg-proven-ink)" strokeWidth="4" strokeLinecap="square" />
+    </svg>
   );
 }

@@ -165,7 +165,8 @@ export function replay(txs: Tx[], buffer: string): Snapshot[] {
 }
 
 
-async function findSnapshot(c: Connection, m: AppMarket, kind: 0 | 1): Promise<Snapshot | undefined> {
+/** The proof a market recorded, rebuilt from its buffer's transaction history. */
+export async function findSnapshot(c: Connection, m: AppMarket, kind: 0 | 1): Promise<Snapshot | undefined> {
   const recorded = kind ? m.closeTs : m.openTs;
   if (!recorded) return undefined;
   const buffer = bufferPda(new PublicKey(m.address), new PublicKey(kind ? m.closeSubmitter : m.openSubmitter), kind);

@@ -53,17 +53,17 @@ export function useUsdc() {
 }
 
 const REASONS: Record<string, string> = {
-  EntriesClosed: 'Betting on this market has closed.', WrongSide: 'You already have a bet on the other side.', BadStake: 'That amount is outside the limits.',
+  EntriesClosed: 'Bet not placed. Betting on this market has closed, so your USDC never left your wallet.', WrongSide: 'You already have a bet on the other side.', BadStake: 'That amount is outside the limits.',
   Paused: 'New bets are paused.', AlreadyClaimed: 'You have already collected this.', NotWinner: 'This bet did not win.',
 };
 function explain(e: any): string {
   const text = `${e?.message ?? e} ${(e?.logs ?? e?.error?.logs ?? []).join(' ')}`;
   const code = text.match(/Error Code: (\w+)/)?.[1];
   if (code) return REASONS[code] ?? `The program refused this (${code}).`;
-  if (/reject|denied|cancel/i.test(text)) return 'You cancelled it in your wallet.';
-  if (/insufficient lamports|no record of a prior credit|insufficient funds for (fee|rent)/i.test(text)) return 'You need a little devnet SOL for fees. Use the faucet link at the top.';
-  if (/insufficient funds/i.test(text)) return 'You do not have enough devnet USDC. Use the faucet link at the top.';
-  return 'That did not go through. Check that your wallet is set to devnet, then try again.';
+  if (/reject|denied|cancel/i.test(text)) return 'You cancelled in your wallet. Nothing was sent.';
+  if (/insufficient lamports|no record of a prior credit|insufficient funds for (fee|rent)/i.test(text)) return 'Nothing was sent. You need a little devnet SOL for fees: use the SOL faucet link at the top.';
+  if (/insufficient funds/i.test(text)) return 'Nothing was sent. You do not have enough devnet USDC: use the USDC faucet link at the top.';
+  return 'That did not go through, and nothing was sent. Check that your wallet is set to devnet, then try again.';
 }
 
 export type TxState = { status: 'idle' | 'signing' | 'confirming' | 'done' | 'failed'; message?: string; tx?: string };
@@ -93,5 +93,5 @@ export function useSend() {
       return false;
     }
   }, [connection, publicKey, sendTransaction]);
-  return { state, send, busy: state.status === 'signing' || state.status === 'confirming' };
+  return { state, send, reset: () => setState({ status: 'idle' }), busy: state.status === 'signing' || state.status === 'confirming' };
 }

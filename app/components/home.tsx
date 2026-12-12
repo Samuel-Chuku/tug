@@ -1,11 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { arrange, betStatus, myBets, result, usdc, when } from '../lib/market.ts';
+import { arrange, collectable, usdc } from '../lib/market.ts';
+import type { Prices } from '../lib/server.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
+import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
-import { HowItWorks } from './how-it-works.tsx';
-import { MarketView } from './market-view.tsx';
+import { HowItWorksCard, LineupCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import { RaceCard } from './race.tsx';
+import type { Race } from '../lib/race.ts';
+import { RopeCard, type Proofs } from './rope.tsx';
+import { Card } from './ui.tsx';
+import { VerifyCard } from './verify.tsx';
 
 export function useTug() {
   const { publicKey } = useWallet();
@@ -15,49 +21,63 @@ export function useTug() {
   return { ...all, positions, connected: !!publicKey, betsLoaded: !!mine.data, betsError: mine.error, refresh: () => { void all.reload(); void mine.reload(); } };
 }
 
-export function Home() {
-  const tug = useTug(), now = useNow();
-  return (
-    <>
-      {tug.data && now > 0 ? <Markets {...tug} markets={tug.data.markets} config={tug.data.config} now={now} /> : <p role="status">{tug.error ?? 'Loading markets…'}</p>}
-      <HowItWorks config={tug.data?.config} />
-    </>
-  );
+const usePrices = (m?: Market) => useApi<Prices>(m ? `/api/prices?market=${m.id}` : undefined, 60_000);
+const useRace = (m?: Market) => useApi<Race>(m && m.openTs ? `/api/race?market=${m.id}` : undefined, 300_000);
+const useProofs = (m?: Market) => useApi<Proofs>(m && (m.openTs || m.state !== 0) ? `/api/snapshots?market=${m.id}` : undefined, 60_000);
+
+function Loading({ error }: { error?: string }) {
+  return <Card icon="rope" title="Today's tug"><p className={error ? 'tg-error' : 'tg-muted'} role="status">{error ? `Couldn't reach Solana devnet. Your funds are unaffected. Retrying shortly. (${error})` : 'Loading markets…'}</p></Card>;
 }
 
-type MarketsProps = Pick<ReturnType<typeof useTug>, 'positions' | 'connected' | 'betsLoaded' | 'betsError' | 'refresh'> & { markets: Market[]; config: Config; now: number };
-
-function Markets({ markets, config, now, positions, connected, betsLoaded, betsError, refresh }: MarketsProps) {
-  const { open, live, past } = arrange(markets, now), bets = myBets(markets, positions), due = bets.filter(b => b.due);
-  const show = (m: Market) => <MarketView key={m.id} market={m} config={config} position={positions.find(p => p.marketId === m.id)} onChange={refresh} />;
+export function Home() {
+  const tug = useTug(), now = useNow();
+  const { open, live, past } = tug.data && now ? arrange(tug.data.markets, now) : { open: undefined, live: undefined, past: [] };
+  const shown = live ?? open ?? past[0];
+  const prices = usePrices(shown), proofs = useProofs(shown), race = useRace(shown);
+  if (!tug.data || !now) return <Loading error={tug.error} />;
+  const { config, markets } = tug.data, pos = (m?: Market) => m && tug.positions.find(p => p.marketId === m.id);
   return (
     <>
-      {due.length > 0 && <p><a href="#your-bets">You have {due.length === 1 ? '1 bet' : `${due.length} bets`} to collect</a></p>}
-      {open && show(open)}
-      {live && show(live)}
-      {!open && !live && <p>No market is running right now. The next one opens soon.</p>}
-      {connected && (
-        <section id="your-bets" aria-labelledby="your-bets-title">
-          <h2 id="your-bets-title">Your bets</h2>
-          {bets.length > 0
-            ? <ul>{bets.map(({ m, p }) => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>: {usdc(p.amount)} USDC on {p.side === 0 ? m.a.label : m.b.label}. {betStatus(m, p, now, config)}.</li>)}</ul>
-            : <p role="status">{betsLoaded ? 'You have not placed a bet yet.' : betsError ?? 'Loading your bets…'}</p>}
-        </section>
-      )}
-      {past.length > 0 && (
-        <section aria-labelledby="past-title">
-          <h2 id="past-title">Past markets</h2>
-          <ul>{past.slice(0, 12).map(m => <li key={m.id}><Link href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>, ended {when(m.endTs)}. {result(m, now, config.toleranceS)}.</li>)}</ul>
-          <p>Open a market to see its price proofs and check the result yourself.</p>
-        </section>
-      )}
+      <div className="tg-grid">
+        <div className="tg-col">
+          {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />
+            : <Card icon="rope" title="Today's tug"><div className="tg-well tg-empty"><b>No market yet</b><p>The next market opens soon.</p></div></Card>}
+          {shown && <RaceCard m={shown} race={race.data} error={race.error} proofs={proofs.data} now={now} />}
+          {shown && <LineupCard m={shown} prices={prices.data} error={prices.error} />}
+        </div>
+        <div className="tg-col">
+          <BetCard m={open} config={config} position={pos(open)} now={now} onChange={tug.refresh} />
+          {tug.connected && <YourBetsCard markets={markets} positions={tug.positions} config={config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} />}
+          <HowItWorksCard config={config} />
+        </div>
+      </div>
+      <PastMarketsCard past={past} config={config} now={now} />
     </>
   );
 }
 
 export function MarketPage({ id }: { id: string }) {
-  const { data, error, positions, refresh } = useTug();
-  if (!data) return <p role="status">{error ?? 'Loading…'}</p>;
-  const m = data.markets.find(x => x.id === id);
-  return m ? <MarketView market={m} config={data.config} position={positions.find(p => p.marketId === id)} onChange={refresh} detail /> : <p>There is no market #{id}. <Link href="/">See the current market</Link></p>;
+  const tug = useTug(), now = useNow();
+  const m = tug.data?.markets.find(x => x.id === id);
+  const prices = usePrices(m), proofs = useProofs(m), race = useRace(m);
+  if (!tug.data || !now) return <Loading error={tug.error} />;
+  if (!m) return <Card icon="flag" title={`Market #${id}`}><div className="tg-well tg-empty"><b>There is no market #{id}</b><p><Link className="tg-link" href="/">See today&apos;s market</Link></p></div></Card>;
+  const { config } = tug.data, p = tug.positions.find(x => x.marketId === id), due = p && collectable(m, p);
+  return (
+    <>
+      {p && due && (
+        <Card icon="bet" title={due.kind === 'claim' ? `You won ${usdc(due.amount)} USDC` : `Your refund: ${usdc(due.amount)} USDC`} sub={`Your bet: ${usdc(p.amount)} USDC on ${p.side === 0 ? m.a.label : m.b.label}`}>
+          <CollectButton m={m} position={p} onChange={tug.refresh} />
+        </Card>
+      )}
+      <RopeCard m={m} config={config} now={now} prices={prices.data} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
+      <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
+      {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
+      <VerifyCard m={m} proofs={proofs.data} />
+      <div className="tg-grid">
+        <LineupCard m={m} prices={prices.data} error={prices.error} />
+        <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
+      </div>
+    </>
+  );
 }

@@ -12,7 +12,7 @@ const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
 const market = (o: Partial<tug.Market> = {}): tug.Market => ({
   id: '1', address: PublicKey.default.toBase58(), state: 0, lockTs: 1000, endTs: 22600, a: side(IDS.slice(0, 10)), b: side(IDS.slice(10)), paramsHash: '', openTs: 0, openPrices: Array(20).fill('0'), openSubmitter: '',
-  closeTs: 0, closeSubmitter: '', poolA: '5000000', poolB: '5000000', feePaid: '0', winner: 255, rA: '0', rB: '0', ...o,
+  closeTs: 0, closeSubmitter: '', poolA: '5000000', poolB: '5000000', feePaid: '0', winner: 255, rA: '0', rB: '0', betsA: 1, betsB: 1, ...o,
 });
 const pos = (o: Partial<tug.Position> = {}): tug.Position => ({ marketId: '1', side: 0, amount: '5000000', claimed: false, ...o });
 const config: tug.Config = { feeBps: 200, minStake: '1000000', maxStake: '10000000', toleranceS: 900, paused: false, attestors: [] };

@@ -15,7 +15,7 @@ import { ensureMarket, marketId, SIX_H, slotToCreate, type MakerDeps } from '../
 import { makeSnapshotter, nextStep, type SnapDeps } from '../src/snapshotter.ts';
 import { DUELS } from '../src/duels.ts';
 import { outcome } from '../src/lib/chain.ts';
-import { makeSeeder, type SeedDeps } from '../src/seeder.ts';
+import { makeSeeder, starterStake, type SeedDeps } from '../src/seeder.ts';
 
 const S1 = onchain.S1, IDS: string[] = S1.ids;
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -204,7 +204,7 @@ function seedRig(over: Partial<SeedDeps> = {}) {
   const bets: string[] = [], got: string[] = [], alerts: string[] = [], clock = { t: LOCK - 3600 }, held = new Map<string, tug.Position>();
   const wallets = [{ address: 'W1' }, { address: 'W2' }] as any;
   const d: SeedDeps = {
-    now: () => clock.t, wallets, amount: 5n, alert: async t => { alerts.push(t); }, balance: async () => 5n, sol: async () => 10n ** 9n, finished: async () => [],
+    now: () => clock.t, wallets, amount: 5_000_000n, minStake: () => 1_000_000n, alert: async t => { alerts.push(t); }, balance: async () => 50_000_000n, sol: async () => 10n ** 9n, finished: async () => [],
     position: async (m, w) => held.get(`${m.id}-${w.address}`),
     bet: async (m, w, side, amount) => { bets.push(`${w.address}:${side}`); held.set(`${m.id}-${w.address}`, { side, amount, claimed: false }); return 'tx'; },
     collect: async (m, w, kind) => { got.push(`${m.id}:${w.address}:${kind}`); held.get(`${m.id}-${w.address}`)!.claimed = true; return 'tx'; }, ...over,
@@ -222,16 +222,43 @@ test('each market gets one starter bet per side, once, alternating wallets', asy
 test('no starter bet is placed near lock, on a finished market, or when one wallet cannot pay', async () => {
   const late = seedRig(); late.clock.t = LOCK - 59; await late.s.seed(market()); assert.deepEqual(late.bets, []);
   const done = seedRig(); await done.s.seed(market({ state: 1 })); assert.deepEqual(done.bets, []);
-  const poor = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 4n : 5n) });
+  const poor = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 999_999n : 50_000_000n) });
   for (let i = 0; i < 10; i++) { await poor.s.seed(market()); poor.clock.t += 61; }
-  assert.deepEqual(poor.bets, []); assert.equal(poor.alerts.length, 1); assert.match(poor.alerts[0], /W2 is low on devnet USDC/);
+  assert.deepEqual(poor.bets, []); assert.equal(poor.alerts.length, 1); assert.match(poor.alerts[0], /W2 is low on devnet USDC.*spl-token transfer/);
   const noSol = seedRig({ sol: async w => ((w.address as string) === 'W2' ? 0n : 10n ** 9n) });
   await noSol.s.seed(market()); assert.deepEqual(noSol.bets, []); assert.match(noSol.alerts[0], /W2 is low on devnet SOL/);
 });
 
+test('starter stake shrinks to what the poorer wallet holds', async () => {
+  const amounts: bigint[] = [];
+  const r2 = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 3_400_000n : 17_150_000n), bet: async (m, w, side, amount) => { amounts.push(amount); return 'tx'; } });
+  await r2.s.seed(market()); assert.deepEqual(amounts, [3_400_000n, 3_400_000n]);
+  assert.equal(starterStake(5_000_000n, [50_000_000n, 50_000_000n], 1_000_000n), 5_000_000n);
+});
+
+test('starter stake is rounded down to whole cents', () => {
+  assert.equal(starterStake(5_000_000n, [3_456_789n, 9_000_000n], 1_000_000n), 3_450_000n);
+});
+
+test('no starter bet when the poorer wallet holds less than the minimum stake', () => {
+  assert.equal(starterStake(5_000_000n, [999_999n, 9_000_000n], 1_000_000n), undefined); assert.equal(starterStake(5_000_000n, [1_000_000n, 9_000_000n], 1_000_000n), 1_000_000n);
+  assert.equal(starterStake(5_000_000n, [9_999n, 9_000_000n], 1n), undefined); // under a cent
+});
+
+test('a low-balance warning goes out under 15 USDC or 0.1 SOL, once per 6 hours', async () => {
+  const r = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 20_000_000n : 50_000_000n) });
+  await r.s.seed(market({ id: 10n })); assert.equal(r.alerts.length, 0); // exactly 15 left after the bet
+  const low = seedRig({ balance: async w => ((w.address as string) === 'W2' ? 19_999_999n : 50_000_000n) });
+  await low.s.seed(market({ id: 10n })); assert.equal(low.bets.length, 2); assert.equal(low.alerts.length, 1); assert.match(low.alerts[0], /W2 is running low on devnet USDC/);
+  await low.s.seed(market({ id: 11n })); assert.equal(low.alerts.length, 1); // not again within 6 hours
+  low.clock.t += 6 * 3_600; await low.s.seed(market({ id: 12n, lockTs: low.clock.t + 3_600 })); assert.equal(low.alerts.length, 2);
+  const sol = seedRig({ sol: async w => ((w.address as string) === 'W1' ? 50_000_000n : 10n ** 9n) });
+  await sol.s.seed(market()); assert.equal(sol.bets.length, 2); assert.match(sol.alerts[0], /W1 is running low on devnet SOL/);
+});
+
 test('a half-placed starter bet is completed on the next try', async () => {
   let fail = true; const r = seedRig();
-  const r2 = seedRig({ bet: async (m, w, side) => { if ((w.address as string) === 'W2' && fail) { fail = false; throw new Error('rpc'); } r.bets.push(`${w.address}:${side}`); r2.held.set(`${m.id}-${w.address}`, { side, amount: 5n, claimed: false }); return 'tx'; } });
+  const r2 = seedRig({ bet: async (m, w, side) => { if ((w.address as string) === 'W2' && fail) { fail = false; throw new Error('rpc'); } r.bets.push(`${w.address}:${side}`); r2.held.set(`${m.id}-${w.address}`, { side, amount: 5_000_000n, claimed: false }); return 'tx'; } });
   await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);
   await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);  // waits a minute
   r2.clock.t += 61; await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0', 'W2:1']);

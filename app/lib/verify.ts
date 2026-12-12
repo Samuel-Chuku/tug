@@ -22,6 +22,16 @@ export const priceParameters = (ids: string[]): string => JSON.stringify({
 
 export type Snapshot = { claim: Claim; submittedAt: number; tx: string };
 export type Check = { ok: boolean; name: string; detail?: string };
+
+/** The checks in the three groups people read them in: starting prices, final prices, the result. Labels lose their "Start: " or "End: ". */
+export function groupChecks(checks: Check[]): { title: string; checks: Check[] }[] {
+  const groups = [{ title: 'Starting prices', prefix: 'Start: ' }, { title: 'Final prices', prefix: 'End: ' }];
+  const rest = checks.filter(c => !groups.some(g => c.name.startsWith(g.prefix)));
+  return [
+    ...groups.map(g => ({ title: g.title, checks: checks.filter(c => c.name.startsWith(g.prefix)).map(c => ({ ...c, name: c.name.slice(g.prefix.length) })) })),
+    { title: 'Result', checks: rest },
+  ].filter(g => g.checks.length);
+}
 export type Input = {
   market: AppMarket; toleranceS: number; onChainAttestors: string[];
   /** Reclaim's own published list. Undefined if it couldn't be fetched. */

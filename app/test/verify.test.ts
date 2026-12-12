@@ -37,6 +37,14 @@ test('both verifiers give the same report', async () => {
   }
 });
 
+test('verify checks are grouped into starting prices, final prices and result', async () => {
+  const { checks } = web.verifyMarket(asApp(await base())), g = web.groupChecks(checks);
+  assert.deepEqual(g.map(x => x.title), ['Starting prices', 'Final prices', 'Result']);
+  assert.equal(g.reduce((n, x) => n + x.checks.length, 0), checks.length); // nothing lost or doubled
+  assert.ok(g[0].checks.every(c => !/^(Start|End): /.test(c.name)) && g[0].checks.length === g[1].checks.length);
+  assert.deepEqual(web.groupChecks([{ ok: false, name: 'Voiding was right' }]).map(x => x.title), ['Result']);
+});
+
 test('the app reads the real proof the same way', () => {
   const c = onchain.s1Claim();
   assert.equal(web.recoverSigner(c), onchain.S1_ATTESTOR); assert.equal(web.priceParameters(IDS), c.parameters);

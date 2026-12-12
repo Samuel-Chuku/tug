@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
-import { collectable, countdown, parseUsdc, payoutPerUsdc, previewPayout, percent, phase, PHASE_TEXT, returns, stakeProblem, usdc } from '../lib/market.ts';
+import { collectable, countdown, parseUsdc, payoutPerUsdc, previewPayout, percent, phase, PHASE_TEXT, returns, rope, stakeProblem, usdc } from '../lib/market.ts';
 import type { Prices, Snapshot } from '../lib/server.ts';
 import { claimIx, createAtaIx, enterIx, refundIx, type Config, type Market, type Position } from '../lib/tug.ts';
 import { Attribution, solscan, TxStatus } from './bits.tsx';
@@ -27,6 +27,7 @@ export function MarketView({ market: m, config, position, onChange, detail }: Pr
         {now > 0 && at === 'open' && `. Betting closes in ${countdown(m.lockTs - now)}`}
         {now > 0 && at === 'live' && `. Ends in ${countdown(m.endTs - now)}`}
       </p>
+      <Rope text={rope(m, now, config.toleranceS, usd)} a={m.a.label} b={m.b.label} priced={!!prices} />
       {([[m.a, 0, r.a, m.poolA], [m.b, 1, r.b, m.poolB]] as const).map(([side, n, ret, pool]) => {
         const pays = payoutPerUsdc(m, n, config.feeBps);
         return (
@@ -52,6 +53,19 @@ export function MarketView({ market: m, config, position, onChange, detail }: Pr
       {position && <Collect market={m} position={position} onChange={onChange} />}
       {detail && <Proofs market={m} />}
     </article>
+  );
+}
+
+/** The tug of war, unstyled: a position from -100 (side A) to 100 (side B) and a sentence. The design draws it later. */
+function Rope({ text: r, a, b, priced }: { text: ReturnType<typeof rope>; a: string; b: string; priced: boolean }) {
+  return (
+    <section aria-label="Rope">
+      <p role="img" aria-label={r.text} data-pull={r.pull.toFixed(3)} data-slack={r.slack || undefined} data-tie={r.tie || undefined}>
+        {a} ◀ {Math.round(r.pull * 100)} ▶ {b}
+      </p>
+      <p>{r.text}.</p>
+      {r.estimate && priced && <p><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a></p>}
+    </section>
   );
 }
 

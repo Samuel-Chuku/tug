@@ -6,7 +6,7 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import * as onchain from '../../tests/lib.mjs';
 import bs58, { toKey } from '../lib/base58.ts';
 import * as tug from '../lib/tug.ts';
-import { arrange, betStatus, collectable, previewPayout, result, when, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
+import { arrange, betStatus, rope, ROPE_FULL, collectable, previewPayout, result, when, countdown, liveReturn, myBets, parseUsdc, payoutPerUsdc, percent, phase, returns, stakeProblem } from '../lib/market.ts';
 
 const IDS: string[] = onchain.S1.ids, E18 = '000000000000000000';
 const side = (ids: string[]): tug.Side => ({ label: 'x', ids, weights: Array(10).fill(1000) });
@@ -112,6 +112,29 @@ test('past markets say how they came out', () => {
   assert.equal(result(market({ state: 1, winner: 1, rA: '-13382000543818572', rB: '-9838322265176800' }), 0, 900), 'x won, −0.98% vs −1.34%');
   assert.equal(result(market({ state: 2 }), 0, 900), 'Voided. Everyone was refunded'); assert.equal(result(market({ state: 3 }), 0, 900), 'Voided. Everyone was refunded');
   assert.equal(result(market({ openTs: 1090 }), 1100, 900), 'Live'); assert.equal(when(1797001295), '11 Dec, 15:01 UTC');
+});
+
+test('the rope follows the return gap, full at 2%, with a tie zone', () => {
+  const live = (ra: number, rb: number) => {
+    const openPrices = Array(20).fill('1' + E18), prices = Object.fromEntries(IDS.map((id, i) => [id, i < 10 ? 1 + ra : 1 + rb]));
+    return rope(market({ openTs: 1090, openPrices }), 5000, 900, prices);
+  };
+  const r = live(0.01, 0); assert.ok(Math.abs(r.pull + 0.5) < 1e-9 && r.ahead === 0 && r.estimate && !r.tie); // A ahead by 1%: halfway to A
+  assert.equal(live(-0.03, 0).pull, 1); assert.equal(live(0.05, -0.05).pull, -1); // beyond 2% stays at the edge
+  const t = live(0.00005, 0); assert.ok(t.tie && t.ahead === undefined); assert.match(t.text, /Dead even/);
+  assert.match(live(0, 0.0123).text, /^x ahead by 1\.23 points \(estimate/); assert.equal(ROPE_FULL, 0.02);
+});
+
+test('the rope has a state for every phase', () => {
+  const at = (o: Partial<tug.Market>, now: number) => rope(market(o), now, 900, {});
+  assert.deepEqual([at({}, 999).pull, at({}, 999).slack], [0, false]); assert.match(at({}, 999).text, /Even until betting closes/);
+  assert.match(at({}, 1000).text, /being proven/);
+  assert.ok(at({ state: 2 }, 1).slack); assert.ok(at({ poolB: '0' }, 1001).slack);
+  const won = at({ state: 1, winner: 1, openTs: 1, closeTs: 2, rA: '-7231000000000000', rB: '2904000000000000' }, 1);
+  assert.deepEqual([won.pull, won.ahead, won.estimate], [1, 1, false]); // snaps to the winner, from proven returns
+  const final = at({ openTs: 1090, closeTs: 22690, rA: '10000000000000000', rB: '0' }, 22700);
+  assert.deepEqual([final.pull, final.estimate], [-0.5, false]); assert.match(final.text, /settling soon/);
+  assert.match(at({ openTs: 1090 }, 5000).text, /Waiting for prices/);
 });
 
 test('small helpers', () => {

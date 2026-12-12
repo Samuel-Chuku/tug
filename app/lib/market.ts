@@ -37,6 +37,43 @@ export function returns(m: Market, prices: Record<string, number | undefined>): 
   return { a: liveReturn(m.a, m.openPrices.slice(0, 10), prices), b: liveReturn(m.b, m.openPrices.slice(10), prices), final: false };
 }
 
+export type Rope = {
+  /** -1 is all the way to side A, +1 all the way to side B, 0 the centre. */
+  pull: number;
+  /** Which side is ahead, if any. */
+  ahead?: 0 | 1;
+  /** Return gap, side A minus side B, when there is one. */
+  gap?: number;
+  tie: boolean;
+  /** From display prices, not proven ones. */
+  estimate: boolean;
+  slack: boolean;
+  text: string;
+};
+
+/** A 2% gap pulls the rope all the way over. Under 0.01% is a tie, which refunds (design doc §4.4). */
+export const ROPE_FULL = 0.02, TIE = 0.0001;
+
+/** Where the rope sits for this market now (visual brief, "the rope"). Display only. */
+export function rope(m: Market, now: number, toleranceS: number, prices: Record<string, number | undefined>): Rope {
+  const at = phase(m, now, toleranceS), name = (n: number) => (n === 0 ? m.a.label : m.b.label);
+  const still = (text: string, slack = false): Rope => ({ pull: 0, tie: false, estimate: false, slack, text });
+  if (at === 'open') return still('Even until betting closes. Returns are measured from then');
+  if (at === 'locked') return still('Even. Starting prices are being proven');
+  if (at === 'voided' || at === 'refunding') return still('No contest. Everyone gets a refund', true);
+  const r = returns(m, prices);
+  if (at === 'settled') {
+    const w = m.winner as 0 | 1;
+    return { pull: w === 0 ? -1 : 1, ahead: w, gap: r.a !== undefined && r.b !== undefined ? r.a - r.b : undefined, tie: false, estimate: false, slack: false, text: `${name(w)} won` };
+  }
+  if (r.a === undefined || r.b === undefined) return still('Waiting for prices');
+  const gap = r.a - r.b, tie = Math.abs(gap) < TIE, ahead = tie ? undefined : gap > 0 ? 0 : 1;
+  const pull = Math.max(-1, Math.min(1, -gap / ROPE_FULL));
+  const lead = tie ? 'Dead even' : `${name(ahead!)} ahead by ${(Math.abs(gap) * 100).toFixed(2)} points`;
+  const when = r.final ? '. Final prices are in, settling soon' : at === 'live' ? ' (estimate from current prices)' : '. Ended, waiting for the final prices (estimate)';
+  return { pull, ahead, gap, tie, estimate: !r.final, slack: false, text: lead + when };
+}
+
 /** What 1 USDC already on this side pays if it wins now. Undefined while a side is empty, since that market would refund. */
 export function payoutPerUsdc(m: Market, side: 0 | 1, feeBps: number): number | undefined {
   const a = BigInt(m.poolA), b = BigInt(m.poolB);

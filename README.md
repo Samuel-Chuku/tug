@@ -8,7 +8,15 @@ Tug runs head-to-head markets between crypto narratives, such as *Real World Ass
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
 
-<!-- Before submission: demo video, live app link, and 2 to 4 screenshots go here. -->
+<!-- Before submission: demo video and live app link go here. -->
+
+![A settled market: the rope at the winner, the race chart, and Verify passing all 21 checks](assets/screenshots/market-verified-dark.webp)
+
+| Today's market and the bet form | Every proof the program accepted |
+|---|---|
+| ![Home page: the live market, the race chart, line-ups and the bet form](assets/screenshots/home-light.webp) | ![Proofs page: every CoinGecko price proof, with links to the proof and its transaction](assets/screenshots/proofs-light.webp) |
+
+![The how-it-works guide, with diagrams and screenshots](assets/screenshots/guide-dark.webp)
 
 | | |
 |---|---|
@@ -30,6 +38,18 @@ Winners split the whole pool in proportion to their stakes, after a 2% fee. Ever
 
 **Baskets.** Each takes the 10 largest eligible coins in a category, weighted by market cap with a 25% cap. Stablecoins, wrapped and bridged tokens, coins that barely move, coins trading under $1 million a day, and coins in both categories are left out.
 
+## The app
+
+| Page | What it shows |
+|---|---|
+| **Today** | The market that's racing, as a tug of war (the rope), a race chart of both baskets since lock, and line-up bubbles sized by coin weight. Next to it, the bet form for the market taking bets, which names the market it's for. |
+| **Market page** (`/m/<id>`) | One market in full: result, race chart, **Verify** (21 checks run in your browser, each linked to its evidence), timeline and every bet. |
+| **Proof viewer** (`/m/<id>/proof/start`, `/final`) | One price proof decoded: the exact CoinGecko request, who signed it, when, and all 20 prices. |
+| **Past markets** | Every finished market, with an expandable summary of each. |
+| **Proofs** | Every price proof the program has accepted, with a box to verify any market. |
+| **How it works** | The full rules: how duels and coins are chosen, how prices are proven, how the winner and payouts are worked out, with diagrams. |
+| **Your bets** | Each of your bets, with Claim or Refund when it's due. |
+
 ## How CoinGecko API is used
 
 CoinGecko data decides what every market contains and who wins it.
@@ -39,6 +59,7 @@ CoinGecko data decides what every market contains and who wins it.
 | `/coins/markets?category=` | Finds each narrative's coins, market caps and volumes to build the baskets. Also fetches the coins that baskets exclude. |
 | `/simple/price` | **Settles the market.** One request returns all 20 coins' prices, at full precision, with a proof. |
 | `/coins/markets?ids=` | Names, logos and live prices in the app. For display only; it never affects a payout. |
+| `/coins/{id}/market_chart/range` | The race chart: each coin's price every 5 minutes since lock, combined into each basket's return. For display only; the chart ends exactly on the proven result. |
 
 The settlement request runs through [Reclaim zkFetch](https://github.com/reclaimprotocol/zk-fetch), which produces a signed proof that CoinGecko's API returned exactly that response. The API key travels as a private header, so it never appears in the proof. [A test checks that.](tests/proof_secrecy.test.mjs)
 
@@ -105,15 +126,29 @@ Market [#202612120](https://solscan.io/account/5CXBh6xANcLRQbLaRbau3Bgp6mhw78VfF
 
 `npm run verify -- 202612120` passes all 21 checks.
 
+Market [#202612122](https://solscan.io/account/AuMP1hHrU46RZihf88JxAeEn2K58CW6t67oSxZhmLmwG?cluster=devnet), *Artificial Intelligence vs Memes*, also 6 hours:
+
+| Step | Transaction |
+|---|---|
+| Market created | [2tFNeH7x…](https://solscan.io/tx/2tFNeH7xDdYwWB1TBvshDeVZuxEV5AWL3fwtS4C4o1ecW8PTp27PK484zCMoRxNoXc6zEeZ9oJkz8MCm5jTCNKN2?cluster=devnet) |
+| Opening prices proven | [5Ke8f3Qn…](https://solscan.io/tx/5Ke8f3Qn1VhDugx4NamxqdHZ2LJ7xWjctrAXrJKeBtUYzkfwPageNEtDDi84Ve5z6eXt5m4hAfEyGP82bBwaq63A?cluster=devnet) |
+| Closing prices proven | [5a1VVLoz…](https://solscan.io/tx/5a1VVLozUg45aZLzkLGQLbBFpGWPpBX9YgVDx8x6cD6LFn4pAaEhfdLcwoBWdzshTxHy5NTk8r1KFX18srujbAhA?cluster=devnet) |
+| Settled: Memes won, +0.81% vs −0.44% | [49FDF4kS…](https://solscan.io/tx/49FDF4kSDqdB8HCJNoeRhXM6qHeA9DEUmj7XLZ4g14YCLbf9EAHsN9tYDsoxKj7k1eDa1qU9zxtQAMHsg8sXBg3c?cluster=devnet) |
+| Winnings claimed (team starter bet) | [2BGWWuU7…](https://solscan.io/tx/2BGWWuU7D9pvCFZTrc4uhQD7ktd5dtVNhzQaND2EYoFoVW5eWV7ApCsYCjTD66ig2GmLnAdefBJVv5FbGBDevA1?cluster=devnet) |
+
+`npm run verify -- 202612122` passes all 21 checks. The app's **Proofs** page lists every proof since, for every market.
+
 ## Check a market yourself
 
-Open any market in the app and press **Verify this market**. Your browser reads the proofs from Solana directly. Or use the command line, which needs no keys:
+Open any market in the app and press **Verify this result**, or enter a market id on the **Proofs** page. Your browser reads the proofs from Solana directly. Or use the command line, which needs no keys:
 
 ```sh
 git clone https://github.com/Samuel-Chuku/tug.git
-cd tug/keeper && npm install && cd ..
+cd tug/keeper && npm install --ignore-scripts && cd ..
 npm run verify -- 202612114
 ```
+
+`--ignore-scripts` skips downloading zkFetch's proving files, which only the keeper needs. The install then takes seconds.
 
 The tool ignores what the keeper and the program claim. It rebuilds the price proofs from Solana's transaction history, recovers who signed them, recomputes both returns, and prints PASS or FAIL for each check.
 
@@ -139,7 +174,7 @@ The program tests need the [Solana CLI](https://solana.com/docs/intro/installati
 npm install
 cargo-build-sbf --manifest-path programs/tug/Cargo.toml
 npm test                                    # program
-cd keeper && npm install && npm test        # keeper and verify tool
+cd keeper && npm install --ignore-scripts && npm test   # keeper and verify tool
 cd ../app && npm install && npm test        # app
 ```
 
@@ -149,7 +184,7 @@ They cover every rule in the program, including a run of 200 random markets that
 
 1. Generate a program keypair at `target/deploy/tug-keypair.json`. Put its address in `declare_id!` in `programs/tug/src/lib.rs`, and in `PROGRAM` in both `keeper/src/lib/tug.ts` and `app/lib/tug.ts`.
 2. Build the program as above, then deploy it to devnet with `solana program deploy`.
-3. Fill in the rest of `.env.local`. You need a [Reclaim Builder](https://build.reclaimprotocol.org) organization token and a funded keeper keypair.
+3. Install the keeper in full with `cd keeper && npm install` (no `--ignore-scripts`): zkFetch downloads its proving files, which can take several minutes. Fill in the rest of `.env.local`. You need a [Reclaim Builder](https://build.reclaimprotocol.org) organization token and a funded keeper keypair.
 4. From `keeper/`, run `npm run init-config -- <path to your deployer keypair>` once, then `npm start`.
 5. The config starts with 1-hour test markets allowed. Turn them off with `npm run set-short -- <path to your deployer keypair> off`. It changes nothing else.
 

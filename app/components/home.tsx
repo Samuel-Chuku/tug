@@ -6,7 +6,8 @@ import type { Prices } from '../lib/server.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
 import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
-import { HowItWorksCard, LineupCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import { LineupCard } from './lineup.tsx';
+import { HowItWorksCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
 import { RaceCard } from './race.tsx';
 import type { Race } from '../lib/race.ts';
 import { RopeCard, type Proofs } from './rope.tsx';
@@ -43,7 +44,7 @@ export function Home() {
           {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />
             : <Card icon="rope" title="Today's tug"><div className="tg-well tg-empty"><b>No market yet</b><p>The next market opens soon.</p></div></Card>}
           {shown && <RaceCard m={shown} race={race.data} error={race.error} proofs={proofs.data} now={now} />}
-          {shown && <LineupCard m={shown} prices={prices.data} error={prices.error} />}
+          {shown && <LineupCard m={shown} prices={prices.data} race={race.data} error={prices.error} />}
         </div>
         <div className="tg-col">
           <BetCard m={open} config={config} position={pos(open)} now={now} onChange={tug.refresh} />
@@ -75,7 +76,7 @@ export function MarketPage({ id }: { id: string }) {
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
       <VerifyCard m={m} proofs={proofs.data} />
       <div className="tg-grid">
-        <LineupCard m={m} prices={prices.data} error={prices.error} />
+        <LineupCard m={m} prices={prices.data} race={race.data} error={prices.error} />
         <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
       </div>
     </>

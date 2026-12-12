@@ -320,3 +320,10 @@ html[data-theme="dark"] .tg-tip { background: #1E2935; }
 .tg-tip-row b { font-family: var(--tg-font-mono); font-weight: 500; }
 .tg-tip-gap { border-top: var(--tg-border-hair) solid var(--tg-line); padding-top: var(--tg-s-1); }
 .tg-tip-gap b { font-weight: 600; }
+
+/* ---------- 7. Line-ups ---------- */
+.tg-bubble-sym { font-family: var(--tg-font); font-weight: 700; font-stretch: var(--tg-semiwide); pointer-events: none; }
+.tg-bubble-sub { font-family: var(--tg-font-mono); font-size: 11px; pointer-events: none; }
+.tg-toggle { width: 100%; height: 36px; margin-top: var(--tg-s-3); border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tg-toggle:hover { background: var(--tg-card-sunk); }
+.tg-table tr.tg-hot td { background: var(--tg-card-sunk); }

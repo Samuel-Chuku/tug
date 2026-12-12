@@ -181,6 +181,15 @@ async function startPrices(m: Market): Promise<number[] | undefined> {
   return [...m.a.ids, ...m.b.ids].map(id => Number(parseE18(prices.get(id) ?? '0')) / 1e18);
 }
 
+/** The proven final prices, from the closing proof. */
+async function closePrices(m: Market): Promise<number[] | undefined> {
+  const { Connection } = await import('@solana/web3.js'), { findSnapshot, pricesIn, parseE18 } = await import('./verify.ts');
+  const snap = await findSnapshot(new Connection(process.env.SOLANA_RPC_URL || PUBLIC_RPC, 'confirmed'), m, 1).catch(() => undefined);
+  if (!snap) return undefined;
+  const prices = pricesIn(snap.claim);
+  return [...m.a.ids, ...m.b.ids].map(id => Number(parseE18(prices.get(id) ?? '0')) / 1e18);
+}
+
 /** Each basket's return every 5 minutes. Settled markets never change; live ones are rebuilt at most every 5 minutes. */
 export async function getRace(m: Market): Promise<{ race: import('./race.ts').Race; immutable: boolean }> {
   const { buildRace, pinFinal } = await import('./race.ts');
@@ -190,6 +199,7 @@ export async function getRace(m: Market): Promise<{ race: import('./race.ts').Ra
   if (!m.openTs) return { race: base, immutable: false };
   const start = await startPrices(m);
   if (!start || start.some(p => !(p > 0))) return { race: base, immutable: false };
+  const finalPrices = done && m.closeTs ? await closePrices(m) : undefined;
   const ids = [...m.a.ids, ...m.b.ids], to = Math.min(now, m.closeTs || m.endTs), charts: Record<string, [number, number][]> = {};
   for (let i = 0; i < ids.length; i += 5) {
     const got = await Promise.allSettled(ids.slice(i, i + 5).map(id => coinChart(id, m.openTs - 600, to + 600)));
@@ -199,7 +209,9 @@ export async function getRace(m: Market): Promise<{ race: import('./race.ts').Ra
   let points = buildRace(m.a, m.b, start, charts, m.openTs, to);
   const final = m.closeTs ? { t: m.closeTs, a: Number(m.rA) / 1e18, b: Number(m.rB) / 1e18 } : undefined;
   if (final) points = pinFinal(points, final);
-  const race = { points, start: m.openTs, end: m.endTs, lock: m.lockTs, final, at: now };
+  const change: Record<string, number> = {};
+  ids.forEach((id, i) => { const last = finalPrices?.[i] ?? charts[id].filter(([t]) => t <= to).at(-1)?.[1]; if (last) change[id] = last / start[i] - 1; });
+  const race = { points, start: m.openTs, end: m.endTs, lock: m.lockTs, final, at: now, change, proven: !!finalPrices };
   if (raceCache.size > 100) raceCache.clear();
   // A settled market is cached for good only if every coin answered.
   if (!done || Object.values(charts).every(c => c.length)) raceCache.set(m.id, { race, at: now });

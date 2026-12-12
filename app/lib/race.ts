@@ -2,7 +2,9 @@
 import type { Side } from './tug.ts';
 
 export type Point = { t: number; a: number; b: number };
-export type Race = { points: Point[]; start?: number; end: number; lock: number; final?: { t: number; a: number; b: number }; at: number };
+export type Race = { points: Point[]; start?: number; end: number; lock: number; final?: { t: number; a: number; b: number }; at: number;
+  /** Each coin's change since the starting prices: proven final prices once settled, else the latest chart price (estimate). */
+  change?: Record<string, number>; proven?: boolean };
 /** One coin's chart: [seconds, usd] sorted by time. */
 export type Chart = [number, number][];
 

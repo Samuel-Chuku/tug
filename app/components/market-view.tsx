@@ -2,44 +2,11 @@
 /** Cards shared by the home and market pages: line-ups, timeline, your bets, past markets, how it works. */
 import Link from 'next/link';
 import { betStatus, collectable, myBets, percent, phase, result, usdc, when } from '../lib/market.ts';
-import type { Prices, Snapshot } from '../lib/server.ts';
+import type { Snapshot } from '../lib/server.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
 import { CollectButton } from './bet.tsx';
 import { hhmm, type Proofs } from './rope.tsx';
-import { Attribution, Badge, Card, Chip, ProofPill } from './ui.tsx';
-
-/** Both baskets as a table: the accessible form of the line-ups (components.md §7, table toggle). */
-export function LineupCard({ m, prices, error }: { m: Market; prices?: Prices; error?: string }) {
-  const open = (n: 0 | 1, i: number) => Number(m.openPrices[n * 10 + i]) / 1e18;
-  const side = (n: 0 | 1) => {
-    const s = n === 0 ? m.a : m.b, rows = s.ids.map((id, i) => ({ id, w: s.weights[i], i })).sort((x, y) => y.w - x.w);
-    return (
-      <div className="tg-well" style={{ padding: 'var(--tg-s-4)' }}>
-        <div className="tg-spread" style={{ marginBottom: 'var(--tg-s-2)' }}><span className="tg-row tg-caps"><Badge side={n} />{s.label}</span><span className="tg-mono tg-small tg-muted">{s.ids.length} coins</span></div>
-        <table className="tg-table">
-          <thead><tr><th className="tg-caps">Coin</th><th className="tg-caps">Weight</th><th className="tg-caps">Since lock</th></tr></thead>
-          <tbody>{rows.map(({ id, w, i }) => {
-            const c = prices?.coins[id], o = open(n, i), ch = c && o > 0 ? c.usd / o - 1 : undefined;
-            return (
-              <tr key={id}>
-                <td>{c?.image && <img src={c.image} alt="" loading="lazy" />}<b>{c?.symbol ?? id}</b> <span className="tg-muted tg-small">{c?.name}</span></td>
-                <td className="tg-mono"><span className="tg-wbar" aria-hidden="true"><i style={{ width: `${(w / 2500) * 100}%`, background: `var(--tg-side-${n === 0 ? 'a' : 'b'})` }} /></span>{(w / 100).toFixed(1)}%</td>
-                <td className="tg-mono">{ch === undefined ? <span className="tg-faint">·</span> : `${ch >= 0 ? '▲' : '▼'}${(Math.abs(ch) * 100).toFixed(2)}%`}</td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
-      </div>
-    );
-  };
-  return (
-    <Card order={4} icon="bubbles" title="Line-ups" sub="Each coin's weight in its basket, capped at 25% and fixed when the market was created.">
-      {error && !prices && <p className="tg-error" style={{ marginBottom: 'var(--tg-s-3)' }}>Prices didn&apos;t load. Weights are shown; changes will appear when prices return.</p>}
-      <div className="tg-lineup">{side(0)}{side(1)}</div>
-      <p className="tg-note">▲▼ change since lock, estimate from current prices{prices?.stale ? `, ${Math.round((Date.now() - prices.at) / 60_000)} min old` : ''} · <Attribution /></p>
-    </Card>
-  );
-}
+import { Badge, Card, Chip, ProofPill } from './ui.tsx';
 
 /** How this market ran (components.md §13). */
 export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs?: Proofs; toleranceS: number; now: number }) {

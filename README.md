@@ -65,6 +65,8 @@ The settlement request runs through [Reclaim zkFetch](https://github.com/reclaim
 
 Prices are credited to CoinGecko everywhere they appear, including in the command line tool.
 
+**Data use.** Each proof carries the 20 prices that settle its market, so they stay in Solana's transaction history; the program itself clears them once the market settles. The API key is only ever sent to Reclaim's attestor as a private header. We've raised both with the CoinGecko team and will adjust if they'd prefer otherwise.
+
 ## How Solana is used
 
 The [Anchor program](programs/tug/src) holds the money and makes the decisions:
@@ -178,7 +180,7 @@ cd keeper && npm install --ignore-scripts && npm test   # keeper and verify tool
 cd ../app && npm install && npm test        # app
 ```
 
-They cover every rule in the program, including a run of 200 random markets that accounts for every unit of USDC.
+They cover every rule in the program, including a run of 200 random markets that accounts for every unit of USDC. A few checks use a real price proof, which they read from devnet as they run; without internet they're skipped, not failed.
 
 **Your own deployment**
 

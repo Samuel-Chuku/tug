@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 /** The rope card (components.md §4, §5, §9). Position and states come from `rope()` in lib/market.ts, as planned in the visual brief. */
 import { phase, percent, returns, rope, usdc, type Phase } from '../lib/market.ts';
 import type { Prices, Settlement, Snapshot } from '../lib/server.ts';
@@ -71,37 +72,73 @@ function Scoreboard({ m, at, prices }: { m: Market; at: Phase; prices?: Prices }
   return <div className="tg-score-grid">{plate(0)}<span className="tg-caps tg-vs">VS</span>{plate(1)}</div>;
 }
 
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return;
+    const o = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)));
+    o.observe(ref.current);
+    return () => o.disconnect();
+  }, []);
+  return { ref, w };
+}
+
+/** The tug of war itself: a braided rope between two teams, a knot with a ribbon, and win lines at ±2% (visual brief, "the rope"). */
 function RopeZone({ m, at, r }: { m: Market; at: Phase; r: ReturnType<typeof rope> }) {
-  if (r.slack) {
-    const why = at === 'refunding' || m.poolA === '0' || m.poolB === '0' ? 'ONE SIDE EMPTY' : m.closeTs && Math.abs(Number(m.rA) - Number(m.rB)) / 1e18 < 0.0001 ? 'TIE' : 'NO PROOF';
-    return (
-      <div className="tg-rope tg-rope-slack" role="img" aria-label={r.text}>
-        <span className="tg-rope-hand tg-rope-hand-a" /><span className="tg-rope-hand tg-rope-hand-b" />
-        <svg viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 16 Q50 64 100 16" vectorEffect="non-scaling-stroke" /></svg>
-        <span className="tg-pen-void"><Chip kind="void">VOID · {why}</Chip></span>
-      </div>
-    );
-  }
-  const settled = at === 'settled', proving = at === 'locked', frozen = at === 'ended' || at === 'settling';
-  // Knot: 50% − clamp(gap / 2%) × 46% (A ahead pulls left). Settled snaps to 4% / 96%.
-  const x = settled ? (m.winner === 0 ? 4 : 96) : 50 + r.pull * 46;
-  const leadSide = settled ? m.winner : r.ahead, lead = leadSide !== undefined && !r.tie;
-  const pen = settled ? `calc(${m.winner === 0 ? '40px + 64px' : '100% - 104px'})` : `${x}%`;
-  const gapText = r.gap === undefined ? '' : `${percent(Math.abs(r.gap))}`.replace('+', '');
-  const pennant = at === 'open' ? <b className="tg-pen-open">OPEN</b>
+  const { ref, w } = useWidth(), [ready, setReady] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setReady(true), 60); return () => clearTimeout(t); }, []);
+  const H = 96, Y = 50, settled = at === 'settled', proving = at === 'locked', frozen = at === 'ended' || at === 'settling', live = at === 'live';
+  const why = at === 'refunding' || m.poolA === '0' || m.poolB === '0' ? 'ONE SIDE EMPTY' : m.closeTs && Math.abs(Number(m.rA) - Number(m.rB)) / 1e18 < 0.0001 ? 'TIE' : 'NO PROOF';
+  // Knot: 50% − clamp(gap / 2%) × 46% (A ahead pulls left). Settled snaps to the winner's win line and beyond.
+  const pct = settled ? (m.winner === 0 ? 4 : 96) : 50 + r.pull * 46, X = (w * (ready ? pct : 50)) / 100;
+  const leadSide = settled ? m.winner : r.ahead, lead = !r.slack && leadSide !== undefined && !r.tie;
+  const sag = r.slack ? 26 : 8 * (1 - Math.min(1, Math.abs(r.pull) * 1.4)) + (settled ? 0 : 2);
+  const rope = `M 30 ${Y} Q ${w / 2} ${Y + sag * 2} ${w - 30} ${Y}`;
+  const gapText = r.gap === undefined ? '' : percent(Math.abs(r.gap)).replace('+', '');
+  const ribbon = settled ? 'var(--tg-proven)' : lead ? `var(--tg-side-${leadSide === 0 ? 'a' : 'b'})` : 'var(--tg-ink-3)';
+  const flow = live && lead ? (leadSide === 0 ? 'tg-flow-l' : 'tg-flow-r') : '';
+  const speed = `${Math.max(0.6, 2.4 - Math.abs(r.pull) * 1.8)}s`;
+  const pennant = r.slack ? null : at === 'open' ? <b className="tg-pen-open">OPEN</b>
     : proving ? <b className="tg-pen-proving">PROVING</b>
     : settled ? <b className="tg-pen-proven">{name(m, m.winner)} wins by {gapText}</b>
     : r.tie ? <b className="tg-pen-est">TIE</b>
     : <b className="tg-pen-est">{r.ahead === 0 ? 'A' : 'B'} +{gapText}{frozen ? ' · EST' : ''}</b>;
+  const penLeft = settled ? Math.min(Math.max(X, 110), w - 110) : Math.min(Math.max(X, 60), w - 60);
   return (
-    <div className={`tg-rope${proving ? ' tg-rope-proving' : ''}${frozen ? ' tg-rope-frozen' : ''}${settled ? ' tg-rope-settled' : ''}`} role="img" aria-label={r.text} style={{ ['--x' as string]: `${x}%` }}>
-      <span className="tg-rope-hand tg-rope-hand-a" /><span className="tg-rope-hand tg-rope-hand-b" />
-      <span className="tg-rope-line" />
-      {lead && <span className={`tg-rope-lead tg-rope-lead-${leadSide === 0 ? 'a' : 'b'}`} style={{ left: `${Math.min(x, 50)}%`, width: `${Math.abs(x - 50)}%` }} />}
-      <span className="tg-rope-braidwrap"><span className="tg-rope-braid" /></span>
-      <span className="tg-rope-tie" />
-      <span className="tg-rope-knot" />
-      <span className="tg-rope-pennant" style={{ left: pen }}>{pennant}<i /></span>
+    <div ref={ref} className={`tg-rope2${proving ? ' is-proving' : ''}${frozen ? ' is-frozen' : ''}${settled ? ' is-settled' : ''}${r.slack ? ' is-slack' : ''}`} role="img" aria-label={r.text}>
+      {w > 0 && (
+        <svg width={w} height={H} aria-hidden="true">
+          <defs>
+            <pattern id="tg-dither-r" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--tg-dither-dot)" /></pattern>
+          </defs>
+          {/* ground: tie zone and the two win lines */}
+          <rect x={w / 2 - 8} y={16} width={16} height={68} rx={4} fill="var(--tg-card-sunk)" />
+          <line x1={w / 2} x2={w / 2} y1={20} y2={80} stroke="var(--tg-ink-3)" strokeWidth={2} strokeDasharray="3 3" />
+          {[0.04, 0.96].map(f => <line key={f} x1={w * f} x2={w * f} y1={30} y2={80} stroke="var(--tg-line)" strokeWidth={2} />)}
+          {/* rope: base, the leader's stretch, braid bands that flow toward the side pulling */}
+          <path d={rope} fill="none" stroke="var(--tg-rope-base)" strokeWidth={12} strokeLinecap="round" opacity={frozen ? 0.6 : 1} />
+          {lead && <path d={rope} fill="none" stroke={`var(--tg-side-${leadSide === 0 ? 'a' : 'b'})`} strokeWidth={12} strokeLinecap="butt"
+            strokeDasharray={`${Math.abs(X - w / 2)} ${w * 2}`} strokeDashoffset={X < w / 2 ? -(X - 30) : -(w / 2 - 30)} className="tg-rope-lead2" opacity={frozen ? 0.6 : 1} />}
+          <path d={rope} fill="none" stroke="var(--tg-ink)" strokeOpacity={0.18} strokeWidth={12} strokeDasharray="3 5" className={flow} style={{ animationDuration: speed }} />
+          {proving && <path d={rope} fill="none" stroke="url(#tg-dither-r)" strokeWidth={12} />}
+          {/* the two teams' grips */}
+          <rect x={14} y={Y - 16} width={20} height={32} rx={6} fill="var(--tg-side-a)" />
+          <rect x={w - 34} y={Y - 16} width={20} height={32} rx={6} fill="var(--tg-side-b)" />
+          <text x={24} y={Y + 4} textAnchor="middle" className="tg-grip">A</text>
+          <text x={w - 24} y={Y + 4} textAnchor="middle" className="tg-grip tg-grip-b">B</text>
+          {/* knot and ribbon */}
+          {!r.slack && (
+            <g className="tg-knot2" style={{ transform: `translateX(${X}px)` }}>
+              <g className={live ? 'tg-sway' : ''}>
+                <path d={`M -6 ${Y + 6} L 6 ${Y + 6} L 4 ${Y + 30} L 0 ${Y + 25} L -4 ${Y + 30} Z`} fill={ribbon} stroke="var(--tg-ink)" strokeOpacity={0.25} />
+              </g>
+              <rect x={-11} y={Y - 11} width={22} height={22} rx={5} fill="var(--tg-ink)" stroke="var(--tg-card)" strokeWidth={2} />
+            </g>
+          )}
+        </svg>
+      )}
+      {r.slack && <span className="tg-pen-void"><Chip kind="void">VOID · {why}</Chip></span>}
+      {pennant && w > 0 && <span className="tg-rope-pennant2" style={{ transform: `translateX(${penLeft}px) translateX(-50%)` }}>{pennant}</span>}
     </div>
   );
 }

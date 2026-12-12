@@ -5,9 +5,10 @@ import { useConnection } from '@solana/wallet-adapter-react';
 import { percent } from '../lib/market.ts';
 import type { Market } from '../lib/tug.ts';
 import { groupChecks, type Check as Row, type verifyInBrowser } from '../lib/verify.ts';
-import { Check } from './icons.tsx';
+import { configPda } from '../lib/tug.ts';
+import { Check, Ext } from './icons.tsx';
 import type { Proofs } from './rope.tsx';
-import { Card, ProofPill } from './ui.tsx';
+import { Card, ProofPill, solscan } from './ui.tsx';
 
 type Result = Awaited<ReturnType<typeof verifyInBrowser>>;
 const STAGGER = 60;
@@ -41,6 +42,22 @@ const value = (c: Row) => {
   if (s) { const n = Number(s[1]); return `+${Math.floor(n / 60)}m ${n % 60}s`; }
   return c.detail.replace(/^-/, '−');
 };
+
+/** Where each check can be seen for yourself (Samuel, 12 Dec): the transaction, account or list it reads. */
+function evidence(name: string, m: Market, proofs?: Proofs): { href: string; what: string } | undefined {
+  const tx = (k: 'open' | 'close') => proofs?.snapshots.find(s => s.kind === k)?.tx, acct = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;
+  const kind = name.startsWith('Start: ') ? 'open' : name.startsWith('End: ') ? 'close' : undefined, rest = name.replace(/^(Start|End): /, '');
+  if (kind) {
+    if (rest === 'signed by an attestor the program trusts') return { href: acct(configPda().toBase58()), what: 'the program config, which lists trusted attestors' };
+    if (rest === "that attestor is on Reclaim's published list") return { href: 'https://build.reclaimprotocol.org/.well-known/jwks.json', what: "Reclaim's published attestor list" };
+    if (rest === 'that request was fixed when the market was created') return { href: acct(m.address), what: 'the market account, which stores the request hash' };
+    const t = tx(kind);
+    return t ? { href: solscan(t), what: `the ${kind === 'open' ? 'starting' : 'final'} price proof transaction` } : undefined;
+  }
+  if (/return matches the program's$/.test(name) || name.startsWith('Settling was right')) return { href: acct(m.address), what: 'the market account, which stores both returns and pools' };
+  const settle = proofs?.settlement?.tx;
+  return settle ? { href: solscan(settle), what: 'the settlement transaction' } : undefined;
+}
 
 export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
   const { connection } = useConnection();
@@ -112,6 +129,7 @@ export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
                       <span className="tg-check-dot" aria-hidden="true">{cls === 'ok' ? <Check width={3} /> : cls === 'bad' ? '✕' : null}</span>
                       <span>{label(c.name)}<span className="tg-sr">{visible ? (c.ok ? ': passed' : ': failed') : ': checking'}</span></span>
                       <span className="tg-check-val">{visible ? value(c) : ''}</span>
+                      {(() => { const e = visible && evidence(c.name, m, proofs); return e ? <a className="tg-check-link" href={e.href} target="_blank" rel="noopener" title={`See it yourself: ${e.what}`} aria-label={`See it yourself: ${e.what}`}><Ext /></a> : <span />; })()}
                       {visible && !c.ok && c.detail && <span className="tg-check-why">Did not match: {c.detail}</span>}
                     </li>
                   );

@@ -142,3 +142,11 @@ test('small helpers', () => {
   const k = Keypair.generate().publicKey; assert.equal(bs58(k.toBytes()), k.toBase58()); assert.equal(bs58(new Uint8Array([0, 0, 1])), '112');
   assert.equal(toKey('nope!'), undefined); assert.equal(toKey(null), undefined); assert.ok(toKey(k.toBase58())!.equals(k));
 });
+
+test('bets are read from enter calls on this market only', async () => {
+  const { entersIn } = await import('../lib/bets.ts');
+  const me = Keypair.generate().publicKey, m = tug.marketPda(7n), other = tug.marketPda(8n);
+  const raw = (ix: any) => ({ program: ix.programId.toBase58(), accounts: ix.keys.map((k: any) => k.pubkey.toBase58()), data: new Uint8Array(ix.data) });
+  assert.deepEqual(entersIn([raw(tug.enterIx(me, m, 1, 12_345n))], m.toBase58()), [{ owner: me.toBase58(), side: 1, amount: 12_345n }]);
+  assert.deepEqual(entersIn([raw(tug.enterIx(me, other, 0, 5n)), raw(tug.claimIx(me, m)), raw(tug.createAtaIx(me))], m.toBase58()), []);
+});

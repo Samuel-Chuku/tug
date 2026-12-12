@@ -55,7 +55,7 @@
   --tg-border-key: 4px; /* button keycap bottom edge */
 
   /* ---------- Layout ---------- */
-  --tg-max-width: 1280px;
+  --tg-max-width: 1760px; /* widened at Samuel's request, 12 Dec (was 1280) */
   --tg-gutter: 16px;
   --tg-gutter-desktop: 32px;
   --tg-topbar-h: 64px;

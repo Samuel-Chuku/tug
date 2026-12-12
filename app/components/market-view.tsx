@@ -2,11 +2,14 @@
 /** Cards shared by the home and market pages: line-ups, timeline, your bets, past markets, how it works. */
 import Link from 'next/link';
 import { betStatus, collectable, myBets, percent, phase, result, usdc, when } from '../lib/market.ts';
+import { useState } from 'react';
+import type { Bet } from '../lib/bets.ts';
 import type { Snapshot } from '../lib/server.ts';
 import type { Config, Market, Position } from '../lib/tug.ts';
 import { CollectButton } from './bet.tsx';
 import { hhmm, type Proofs } from './rope.tsx';
-import { Badge, Card, Chip, ProofPill } from './ui.tsx';
+import { Ext } from './icons.tsx';
+import { Badge, Card, Chip, ProofPill, short, solscan } from './ui.tsx';
 
 /** How this market ran (components.md §13). */
 export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs?: Proofs; toleranceS: number; now: number }) {
@@ -32,8 +35,8 @@ export function TimelineCard({ m, proofs, toleranceS, now }: { m: Market; proofs
   );
 }
 
-export function YourBetsCard({ markets, positions, config, now, onChange, loaded, error }: { markets: Market[]; positions: Position[]; config: Config; now: number; onChange(): void; loaded: boolean; error?: string }) {
-  const bets = myBets(markets, positions);
+export function YourBetsCard({ markets, positions, config, now, onChange, loaded, error, limit }: { markets: Market[]; positions: Position[]; config: Config; now: number; onChange(): void; loaded: boolean; error?: string; limit?: number }) {
+  const all = myBets(markets, positions), bets = limit ? all.slice(0, limit) : all;
   return (
     <Card order={5} icon="list" title="Your bets" id="your-bets">
       {bets.length === 0
@@ -48,6 +51,7 @@ export function YourBetsCard({ markets, positions, config, now, onChange, loaded
             </li>
           );
         })}</ul>}
+      {limit && all.length > 0 && <Link href="/bets" className="tg-btn tg-btn-2 tg-btn-sm tg-btn-full" style={{ marginTop: 'var(--tg-s-3)' }}>{all.length > limit ? `See all ${all.length} bets` : 'See all bets'}</Link>}
     </Card>
   );
 }
@@ -89,6 +93,32 @@ export function HowItWorksCard({ config }: { config?: Config }) {
   return (
     <Card order={6} icon="flag" title="How it works" id="how-it-works">
       <ol className="tg-list tg-how">{rows.map(([t, d], i) => <li key={t}><span className="tg-num-box">{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
+    </Card>
+  );
+}
+
+/** Everyone who bet on this market, newest first, six at a time (Samuel, 12 Dec). */
+export function BettorsCard({ m, bets, error }: { m: Market; bets?: Bet[]; error?: string }) {
+  const [page, setPage] = useState(0), per = 6, pages = Math.max(1, Math.ceil((bets?.length ?? 0) / per)), rows = bets?.slice(page * per, page * per + per) ?? [];
+  const label = (n: number) => (n === 0 ? m.a.label : m.b.label);
+  const time = (ts: number) => new Date(ts * 1000).toISOString().slice(5, 16).replace('T', ' ').replace(/^(\d\d)-(\d\d)/, (_, mo, d) => `${Number(d)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(mo) - 1]},`) + ' UTC';
+  return (
+    <Card icon="list" title="Bets on this market" sub={bets ? `${bets.length} ${bets.length === 1 ? 'bet' : 'bets'}, newest first. Each one links to its transaction.` : 'Reading bets from Solana…'}
+      right={bets && bets.length > per && <span className="tg-row"><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button></span>}>
+      {error && !bets && <p className="tg-error">Couldn&apos;t read the bets from Solana devnet. Retrying shortly.</p>}
+      {bets && bets.length === 0 && <div className="tg-well tg-empty"><b>No bets yet</b><p>Bets appear here as soon as they land on Solana.</p></div>}
+      {rows.length > 0 && <ul className="tg-list">{rows.map(b => (
+        <li key={b.tx + b.owner}>
+          <Badge side={b.side} />
+          <div className="tg-list-main">
+            <b><span className="tg-mono" title={b.owner}>{short(b.owner)}</span> backed {label(b.side)}</b>
+            <span>{time(b.ts)}{b.team && <> · <span className="tg-hatch-sq" aria-hidden="true" />team starter bet</>}</span>
+          </div>
+          <span className="tg-mono" style={{ fontWeight: 600 }}>{(Number(b.amount) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC</span>
+          <a className="tg-link tg-small" href={solscan(b.tx)} target="_blank" rel="noopener" aria-label={`Transaction ${short(b.tx)} on Solscan`}><Ext /></a>
+        </li>
+      ))}</ul>}
+      {bets && bets.length > per && <p className="tg-note tg-mono">{page * per + 1}–{Math.min(bets.length, page * per + per)} of {bets.length}</p>}
     </Card>
   );
 }

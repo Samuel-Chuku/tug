@@ -4,6 +4,7 @@ import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base';
 import { usdc } from '../lib/market.ts';
 import { useUsdc } from './hooks.ts';
+import { UsdcMark } from './icons.tsx';
 
 export function WalletButton() {
   const { wallets, wallet, publicKey, connecting, select, connect, disconnect } = useWallet();
@@ -28,8 +29,9 @@ export function WalletButton() {
   return (
     <div ref={box} style={{ position: 'relative' }}>
       {k
-        ? <button type="button" className="tg-wallet-chip" aria-expanded={open} onClick={() => setOpen(!open)} title={k}>{k.slice(0, 4)}…{k.slice(-4)}{balance !== undefined && <span className="tg-wallet-usdc"><em>|</em> {usdc(balance)} USDC</span>}</button>
+        ? <button type="button" className="tg-wallet-chip" aria-expanded={open} onClick={() => setOpen(!open)} title={k}>{k.slice(0, 4)}…{k.slice(-4)}{balance !== undefined && <span className="tg-wallet-usdc"><em>|</em><UsdcMark />{usdc(balance)} <span className="tg-faint">USDC</span></span>}</button>
         : <button type="button" className="tg-btn tg-btn-sm" aria-expanded={open} disabled={connecting} onClick={() => { setOpen(!open); setError(undefined); }}>{connecting ? 'Connecting…' : <>Connect<span className="tg-hide-xs"> wallet</span></>}</button>}
+      <span className="tg-network"><i aria-hidden="true" />Solana Devnet</span>
       {open && (
         <div className="tg-card tg-wallet-menu">
           {k

@@ -20,6 +20,20 @@ export function Icon({ name }: { name: IconName }) {
   return <span className="tg-tile" aria-hidden="true"><svg viewBox="0 0 20 20">{DRAW[name]}</svg></span>;
 }
 
+/** Opens elsewhere: a small box with an arrow leaving it. Replaces the ↗ glyph (Samuel, 12 Dec). */
+export const Ext = () => (
+  <svg className="tg-ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1.5h3.5V5M10.5 1.5 5.5 6.5M9 7.5v3H1.5V3h3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+/** USDC's mark, drawn small for the wallet chip. */
+export const UsdcMark = () => (
+  <svg className="tg-usdc" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="12" fill="#2775CA" />
+    <path d="M9.2 5.6a7 7 0 0 0 0 12.8M14.8 5.6a7 7 0 0 1 0 12.8" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M14.1 9.4c-.3-.9-1.1-1.4-2.1-1.4-1.3 0-2.2.7-2.2 1.7 0 2.3 4.6 1.3 4.6 3.9 0 1.1-1 1.9-2.4 1.9-1.1 0-2-.6-2.3-1.6M12 6.6v1.4M12 15.6V17" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
+
 /** The check used on proof pills and passed checks. */
 export const Check = ({ width = 2.4 }: { width?: number }) => (
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="var(--tg-proven-ink)" strokeWidth={width} strokeLinecap="square" /></svg>

@@ -82,8 +82,9 @@ export function RaceCard({ m, race, error, proofs, now }: { m: Market; race?: Ra
             )}
             {!race && !error && <rect x={PAD.l} y={y(0) - 6} width={iw} height={12} fill={`url(#${uid}-d)`} />}
             {pts.length > 1 && <>
-              <path d={B.area} fill={`url(#${uid}-b)`} /><path d={A.area} fill={`url(#${uid}-a)`} />
-              <path d={B.line} fill="none" stroke="var(--tg-side-b)" strokeWidth="2.5" /><path d={A.line} fill="none" stroke="var(--tg-side-a)" strokeWidth="2.5" />
+              <path className="tg-fade" d={B.area} fill={`url(#${uid}-b)`} /><path className="tg-fade" d={A.area} fill={`url(#${uid}-a)`} />
+              <path className="tg-draw" pathLength={1} d={B.line} fill="none" stroke="var(--tg-side-b)" strokeWidth="2.5" /><path className="tg-draw" pathLength={1} d={A.line} fill="none" stroke="var(--tg-side-a)" strokeWidth="2.5" />
+              {!settled && (['b', 'a'] as const).map(k => <g key={k} className="tg-live-end"><circle cx={x(pts.at(-1)!.t)} cy={y(pts.at(-1)![k])} r="4" fill={`var(--tg-side-${k})`} /><circle className="tg-ping" cx={x(pts.at(-1)!.t)} cy={y(pts.at(-1)![k])} r="4" fill="none" stroke={`var(--tg-side-${k})`} strokeWidth="2" /></g>)}
             </>}
             {m.openTs > 0 && pts.length > 0 && (openTx
               ? <a href={solscan(openTx)} target="_blank" rel="noopener" aria-label="Starting prices proven on Solana. Open the transaction on Solscan"><circle cx={x(pts[0].t)} cy={y(0)} r="7" fill="var(--tg-proven)" stroke="var(--tg-card)" strokeWidth="2" /></a>
@@ -110,8 +111,8 @@ export function RaceCard({ m, race, error, proofs, now }: { m: Market; race?: Ra
           </div>
         )}
       </div>
-      <table className="tg-sr"><caption>Race chart values</caption><thead><tr><th>Time (UTC)</th><th>{m.a.label}</th><th>{m.b.label}</th></tr></thead>
-        <tbody>{pts.map(p => <tr key={p.t}><td>{hm(p.t)}</td><td>{percent(p.a)}</td><td>{percent(p.b)}</td></tr>)}</tbody></table>
+      <div className="tg-sr"><table><caption>Race chart values</caption><thead><tr><th>Time (UTC)</th><th>{m.a.label}</th><th>{m.b.label}</th></tr></thead>
+        <tbody>{pts.map(p => <tr key={p.t}><td>{hm(p.t)}</td><td>{percent(p.a)}</td><td>{percent(p.b)}</td></tr>)}</tbody></table></div>
       <p className="tg-note">{pts.length === 0 && !error ? (m.openTs ? 'Loading the race…' : 'The race starts when the starting prices are proven, just after betting closes. ') : ''}Estimate from CoinGecko prices every 5 minutes. Only the start and finish are proven. <Attribution /></p>
     </Card>
   );

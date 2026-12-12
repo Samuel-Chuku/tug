@@ -217,3 +217,38 @@ export async function getRace(m: Market): Promise<{ race: import('./race.ts').Ra
   if (!done || Object.values(charts).every(c => c.length)) raceCache.set(m.id, { race, at: now });
   return { race, immutable: done && Object.values(charts).every(c => c.length) };
 }
+
+// ---- bets on one market (Samuel, 12 Dec)
+
+const betCache = new Map<string, { bets: import('./bets.ts').Bet[]; at: number }>();
+
+/** Every bet on a market, newest first, from its transaction history. Settled markets are cached for good. */
+export async function getBets(m: Market): Promise<import('./bets.ts').Bet[]> {
+  const hit = betCache.get(m.id), now = Date.now();
+  // Settled: never changes. Taking bets: 30 s. Locked but running: no new bets, so 5 min.
+  const fresh = m.state !== 0 ? Infinity : now / 1000 < m.lockTs ? 30_000 : 300_000;
+  if (hit && now - hit.at < fresh) return hit.bets;
+  const { VersionedTransaction } = await import('@solana/web3.js'), { entersIn } = await import('./bets.ts');
+  const team = new Set(SEEDS.map(s => s.toBase58())), bets: import('./bets.ts').Bet[] = [];
+  let before: string | undefined;
+  const sigs: any[] = [];
+  for (let page = 0; page < 4; page++) {
+    const got: any[] = await rpc('getSignaturesForAddress', m.address, { limit: 100, before, commitment: 'confirmed' });
+    sigs.push(...got.filter(x => !x.err));
+    if (got.length < 100) break;
+    before = got.at(-1).signature;
+  }
+  for (let i = 0; i < sigs.length; i += 5) {
+    const txs = await Promise.all(sigs.slice(i, i + 5).map(s => rpc('getTransaction', s.signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0, encoding: 'base64' })));
+    txs.forEach((t, k) => {
+      if (!t) return;
+      const msg = VersionedTransaction.deserialize(Buffer.from(t.transaction[0], 'base64')).message, keys = msg.staticAccountKeys.map(x => x.toBase58());
+      const ixs = msg.compiledInstructions.map(c => ({ program: keys[c.programIdIndex], accounts: c.accountKeyIndexes.map(n => keys[n]), data: c.data }));
+      for (const e of entersIn(ixs, m.address)) bets.push({ owner: e.owner, side: e.side, amount: String(e.amount), ts: t.blockTime ?? sigs[i + k].blockTime ?? 0, tx: sigs[i + k].signature, team: team.has(e.owner) });
+    });
+  }
+  bets.sort((x, y) => y.ts - x.ts);
+  if (betCache.size > 100) betCache.clear();
+  betCache.set(m.id, { bets, at: now });
+  return bets;
+}

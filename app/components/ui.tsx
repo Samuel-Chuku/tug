@@ -1,6 +1,6 @@
 /** Shared pieces of the Tug design system: card, chips, side badge, proof pill (components.md §2–3). */
 import type { CSSProperties, ReactNode } from 'react';
-import { Check, Icon, type IconName } from './icons.tsx';
+import { Check, Ext, Icon, type IconName } from './icons.tsx';
 
 export const solscan = (tx: string) => `https://solscan.io/tx/${tx}?cluster=devnet`;
 export const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
@@ -34,7 +34,7 @@ export function ProofPill({ tx, label = 'Proven on Solana', small }: { tx: strin
     <a className={`tg-pill${small ? ' tg-pill-sm' : ''}`} href={solscan(tx)} target="_blank" rel="noopener" title="Open the transaction that proved this on Solscan" aria-label={`${label}. Open transaction ${short(tx)} on Solscan`}>
       <span className="tg-pill-seal"><Check /></span>
       <span className="tg-pill-label">{label}</span>
-      <span className="tg-pill-tx">{short(tx)} <i>↗</i></span>
+      <span className="tg-pill-tx">{short(tx)} <i><Ext /></i></span>
     </a>
   );
 }

@@ -7,7 +7,8 @@ import type { Config, Market, Position } from '../lib/tug.ts';
 import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
 import { LineupCard } from './lineup.tsx';
-import { HowItWorksCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import type { Bet } from '../lib/bets.ts';
+import { BettorsCard, HowItWorksCard, PastMarketsCard, TimelineCard, YourBetsCard } from './market-view.tsx';
 import { RaceCard } from './race.tsx';
 import type { Race } from '../lib/race.ts';
 import { RopeCard, type Proofs } from './rope.tsx';
@@ -48,7 +49,7 @@ export function Home() {
         </div>
         <div className="tg-col">
           <BetCard m={open} config={config} position={pos(open)} now={now} onChange={tug.refresh} />
-          {tug.connected && <YourBetsCard markets={markets} positions={tug.positions} config={config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} />}
+          {tug.connected && <YourBetsCard markets={markets} positions={tug.positions} config={config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} limit={3} />}
           <HowItWorksCard config={config} />
         </div>
       </div>
@@ -60,7 +61,7 @@ export function Home() {
 export function MarketPage({ id }: { id: string }) {
   const tug = useTug(), now = useNow();
   const m = tug.data?.markets.find(x => x.id === id);
-  const prices = usePrices(m), proofs = useProofs(m), race = useRace(m);
+  const prices = usePrices(m), proofs = useProofs(m), race = useRace(m), bets = useApi<{ bets: Bet[] }>(m ? `/api/bets?market=${m.id}` : undefined, 60_000);
   if (!tug.data || !now) return <Loading error={tug.error} />;
   if (!m) return <Card icon="flag" title={`Market #${id}`}><div className="tg-well tg-empty"><b>There is no market #{id}</b><p><Link className="tg-link" href="/">See today&apos;s market</Link></p></div></Card>;
   const { config } = tug.data, p = tug.positions.find(x => x.marketId === id), due = p && collectable(m, p);
@@ -77,8 +78,19 @@ export function MarketPage({ id }: { id: string }) {
       <VerifyCard m={m} proofs={proofs.data} />
       <div className="tg-grid">
         <LineupCard m={m} prices={prices.data} race={race.data} error={prices.error} />
-        <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
+        <div className="tg-col">
+          <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
+          <BettorsCard m={m} bets={bets.data?.bets} error={bets.error} />
+        </div>
       </div>
     </>
   );
+}
+
+/** All of the connected wallet's bets (linked from "Your bets"). */
+export function BetsPage() {
+  const tug = useTug(), now = useNow();
+  if (!tug.data || !now) return <Loading error={tug.error} />;
+  if (!tug.connected) return <Card icon="list" title="Your bets"><div className="tg-well tg-empty"><b>Connect a wallet</b><p>Your bets on every market appear here once your wallet is connected.</p></div></Card>;
+  return <YourBetsCard markets={tug.data.markets} positions={tug.positions} config={tug.data.config} now={now} onChange={tug.refresh} loaded={tug.betsLoaded} error={tug.betsError} />;
 }

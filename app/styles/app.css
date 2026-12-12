@@ -47,6 +47,7 @@ img { display: block; }
   .tg-seg-icon { display: none; }
 }
 @media (min-width: 1024px) { .tg-grid { grid-template-columns: minmax(0, 1fr) 380px; } }
+@media (min-width: 1440px) { .tg-grid { grid-template-columns: minmax(0, 1fr) 440px; } }
 /* Phones and tablets: one column in the order of components.md §18 (rope, your bet, line-ups, your bets, how it works). */
 @media (max-width: 1023px) { .tg-col { display: contents; } .tg-col > * { order: var(--tg-order, 0); } }
 
@@ -275,7 +276,7 @@ img { display: block; }
 .tg-groups { display: grid; gap: var(--tg-s-6); margin-top: var(--tg-s-6); }
 @media (min-width: 960px) { .tg-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tg-group-head { display: flex; justify-content: space-between; padding-bottom: var(--tg-s-2); border-bottom: var(--tg-border-hair) solid var(--tg-ink); }
-.tg-check { min-height: var(--tg-check-h); border-bottom: var(--tg-border-hair) solid var(--tg-line); display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; font-size: var(--tg-text-14); padding: var(--tg-s-1) 0; }
+.tg-check { min-height: var(--tg-check-h); border-bottom: var(--tg-border-hair) solid var(--tg-line); display: grid; grid-template-columns: 18px 1fr auto 20px; gap: 10px; align-items: center; font-size: var(--tg-text-14); padding: var(--tg-s-1) 0; }
 .tg-check-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; transition: background var(--tg-dur-fast) var(--tg-ease); }
 .tg-check-dot svg { width: 10px; height: 10px; }
 .tg-check-ok .tg-check-dot { background: var(--tg-proven); }
@@ -300,6 +301,11 @@ img { display: block; }
 .tg-wallet-chip { height: 40px; border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); display: inline-flex; align-items: center; gap: var(--tg-s-2); padding: 0 var(--tg-s-3); font-family: var(--tg-font-mono); font-size: var(--tg-text-14); cursor: pointer; }
 .tg-wallet-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tg-ink); }
 .tg-wallet-chip em { font-style: normal; color: var(--tg-ink-3); }
+.tg-wallet-usdc { display: inline-flex; align-items: center; gap: 6px; }
+.tg-usdc { width: 16px; height: 16px; flex: none; }
+.tg-network { position: absolute; right: 0; top: calc(100% + 2px); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-family: var(--tg-font-mono); font-size: 11px; color: var(--tg-ink-2); }
+.tg-network i { width: 6px; height: 6px; border-radius: 50%; background: var(--tg-side-b); }
+.tg-wallet-menu { top: calc(100% + var(--tg-s-6)) !important; }
 @media (max-width: 479px) { .tg-wallet-usdc, .tg-hide-xs { display: none; } .tg-top-right { gap: var(--tg-s-2); } }
 
 /* ---------- 6. Race chart ---------- */
@@ -324,6 +330,55 @@ html[data-theme="dark"] .tg-tip { background: #1E2935; }
 /* ---------- 7. Line-ups ---------- */
 .tg-bubble-sym { font-family: var(--tg-font); font-weight: 700; font-stretch: var(--tg-semiwide); pointer-events: none; }
 .tg-bubble-sub { font-family: var(--tg-font-mono); font-size: 11px; pointer-events: none; }
-.tg-toggle { width: 100%; height: 36px; margin-top: var(--tg-s-3); border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tg-x-toggle { width: 100%; height: 36px; margin-top: var(--tg-s-3); border-radius: var(--tg-r-control); border: var(--tg-border-hair) solid var(--tg-line); background: var(--tg-card); font-size: 13px; font-weight: 600; cursor: pointer; }
 .tg-toggle:hover { background: var(--tg-card-sunk); }
 .tg-table tr.tg-hot td { background: var(--tg-card-sunk); }
+
+/* External-link icon (replaces the arrow glyph) */
+.tg-ext { width: 11px; height: 11px; display: inline-block; vertical-align: -1px; margin-left: 2px; }
+.tg-pill-tx i { display: inline-flex; }
+
+.tg-pack { overflow: visible; }
+.tg-bubble { cursor: pointer; outline: none; animation-name: tg-pop, tg-float; animation-timing-function: var(--tg-ease), ease-in-out; animation-iteration-count: 1, infinite; animation-fill-mode: both, none; transform-box: view-box; }
+.tg-bubble:focus-visible circle:first-child { stroke: var(--tg-ink); }
+@keyframes tg-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes tg-float { 0%, 100% { translate: 0 0; } 25% { translate: 2px -3px; } 50% { translate: -1px -5px; } 75% { translate: -2px -2px; } }
+.tg-coin-tip { z-index: 5; min-width: 220px; }
+.tg-coin-tip b { font-size: var(--tg-text-14); }
+.tg-table-cap { text-align: left; padding-bottom: var(--tg-s-2); }
+@media (prefers-reduced-motion: reduce) { .tg-bubble { animation: none; } }
+
+/* Race chart motion (Samuel, 12 Dec): lines draw in, fills fade in, the live ends pulse. */
+.tg-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tg-draw 1400ms var(--tg-ease) forwards; }
+@keyframes tg-draw { to { stroke-dashoffset: 0; } }
+.tg-fade { opacity: 0; animation: tg-fadein 900ms 500ms var(--tg-ease) forwards; }
+@keyframes tg-fadein { to { opacity: 1; } }
+.tg-live-end { opacity: 0; animation: tg-fadein 300ms 1300ms forwards; }
+.tg-ping { transform-box: fill-box; transform-origin: center; animation: tg-ping 1.8s ease-out infinite; }
+@keyframes tg-ping { from { transform: scale(1); opacity: 0.8; } to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tg-draw, .tg-fade, .tg-live-end { animation: none; stroke-dashoffset: 0; opacity: 1; } .tg-ping { animation: none; display: none; } }
+
+/* ---------- Rope v2 (Samuel, 12 Dec): a real rope, a knot with a ribbon, win lines; motion off with reduced motion ---------- */
+.tg-rope2 { position: relative; height: 96px; margin-top: var(--tg-s-6); }
+.tg-rope2 svg { display: block; overflow: visible; }
+.tg-knot2 { transition: transform var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope2.is-settled .tg-knot2, .tg-rope2.is-settled .tg-rope-pennant2 { transition-duration: var(--tg-dur-snap); }
+.tg-rope-lead2 { transition: stroke-dasharray var(--tg-dur-rope) var(--tg-ease), stroke-dashoffset var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope-pennant2 { position: absolute; top: -18px; left: 0; transition: transform var(--tg-dur-rope) var(--tg-ease); }
+.tg-rope-pennant2 b { height: 26px; border-radius: var(--tg-r-chip); padding: 0 10px; display: inline-flex; align-items: center; font-family: var(--tg-font-mono); font-weight: 600; font-size: var(--tg-text-12); white-space: nowrap; background: var(--tg-card); }
+.tg-rope2 .tg-pen-void { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); }
+.tg-grip { font-family: var(--tg-font); font-weight: 800; font-size: 12px; fill: var(--tg-side-a-ink); }
+.tg-grip-b { fill: var(--tg-side-b-ink); }
+.tg-flow-l { animation: tg-flow-l linear infinite; }
+.tg-flow-r { animation: tg-flow-r linear infinite; }
+@keyframes tg-flow-l { to { stroke-dashoffset: 8; } }
+@keyframes tg-flow-r { to { stroke-dashoffset: -8; } }
+.tg-sway { transform-box: fill-box; transform-origin: 50% 0; animation: tg-sway 2.6s ease-in-out infinite; }
+@keyframes tg-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.tg-rope2.is-proving svg { opacity: 0.85; }
+@media (max-width: 767px) { .tg-rope2 { margin-top: var(--tg-s-10); } }
+@media (prefers-reduced-motion: reduce) { .tg-flow-l, .tg-flow-r, .tg-sway { animation: none; } .tg-knot2, .tg-rope-pennant2, .tg-rope-lead2 { transition: none; } }
+
+.tg-check-link { color: var(--tg-ink-3); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; }
+.tg-check-link:hover { color: var(--tg-ink); background: var(--tg-card-sunk); }
+.tg-check-link .tg-ext { margin: 0; }

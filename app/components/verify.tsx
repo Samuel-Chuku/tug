@@ -44,13 +44,17 @@ const value = (c: Row) => {
 };
 
 /** Where each check can be seen for yourself (Samuel, 12 Dec): the transaction, account or list it reads. */
-function evidence(name: string, m: Market, proofs?: Proofs): { href: string; what: string } | undefined {
+function evidence(name: string, m: Market, proofs?: Proofs): { href: string; what: string; inside?: boolean } | undefined {
   const tx = (k: 'open' | 'close') => proofs?.snapshots.find(s => s.kind === k)?.tx, acct = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;
   const kind = name.startsWith('Start: ') ? 'open' : name.startsWith('End: ') ? 'close' : undefined, rest = name.replace(/^(Start|End): /, '');
   if (kind) {
-    if (rest === 'signed by an attestor the program trusts') return { href: acct(configPda().toBase58()), what: 'the program config, which lists trusted attestors' };
-    if (rest === "that attestor is on Reclaim's published list") return { href: 'https://build.reclaimprotocol.org/.well-known/jwks.json', what: "Reclaim's published attestor list" };
-    if (rest === 'that request was fixed when the market was created') return { href: acct(m.address), what: 'the market account, which stores the request hash' };
+    // Each proof check opens its own section of the decoded proof (Samuel, 12 Dec).
+    const section: Record<string, string> = {
+      'this is the proof the market recorded': 'recorded', 'signed by an attestor the program trusts': 'signer', "that attestor is on Reclaim's published list": 'reclaim',
+      "the request was CoinGecko's price API, for exactly these 20 coins": 'request', 'that request was fixed when the market was created': 'hash',
+      'prices proven within 15 minutes of the deadline': 'timing', 'proof reached Solana within 15 minutes of the deadline': 'timing', 'all 20 prices present': 'prices',
+    };
+    if (section[rest] && tx(kind)) return { href: `/m/${m.id}/proof/${kind === 'open' ? 'start' : 'final'}#${section[rest]}`, what: `this part of the ${kind === 'open' ? 'starting' : 'final'} price proof`, inside: true };
     const t = tx(kind);
     return t ? { href: solscan(t), what: `the ${kind === 'open' ? 'starting' : 'final'} price proof transaction` } : undefined;
   }
@@ -129,7 +133,7 @@ export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
                       <span className="tg-check-dot" aria-hidden="true">{cls === 'ok' ? <Check width={3} /> : cls === 'bad' ? '✕' : null}</span>
                       <span>{label(c.name)}<span className="tg-sr">{visible ? (c.ok ? ': passed' : ': failed') : ': checking'}</span></span>
                       <span className="tg-check-val">{visible ? value(c) : ''}</span>
-                      {(() => { const e = visible && evidence(c.name, m, proofs); return e ? <a className="tg-check-link" href={e.href} target="_blank" rel="noopener" title={`See it yourself: ${e.what}`} aria-label={`See it yourself: ${e.what}`}><Ext /></a> : <span />; })()}
+                      {(() => { const e = visible && evidence(c.name, m, proofs); return e ? <a className="tg-check-link" href={e.href} target={e.inside ? undefined : '_blank'} rel="noopener" title={`See it yourself: ${e.what}`} aria-label={`See it yourself: ${e.what}`}>{e.inside ? <svg className="tg-ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Ext />}</a> : <span />; })()}
                       {visible && !c.ok && c.detail && <span className="tg-check-why">Did not match: {c.detail}</span>}
                     </li>
                   );

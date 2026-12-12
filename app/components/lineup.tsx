@@ -50,7 +50,8 @@ export function Pack({ coins, n, hot, setHot, loading, prices, onTip, height }: 
             <pattern id={`${uid}-d`} width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--tg-dither-dot)" /></pattern>
           </defs>
           {root.leaves().map((l, idx) => {
-            const c = l.data.coin!, big = c.w >= 900, img = prices?.coins[c.id]?.image, logo = Math.min(l.r * 1.15, 56);
+            // The logo fills the bubble, inside a team-coloured ring (Samuel, 12 Dec), so its size is the coin's weight.
+            const c = l.data.coin!, big = c.w >= 900, img = prices?.coins[c.id]?.image, ring = Math.max(2, Math.min(5, l.r * 0.1)), logo = 2 * (l.r - ring);
             const size = Math.max(10, Math.min(16, l.r / 3.2)), fits = c.symbol.length * size * 0.74 < 1.8 * l.r;
             const show = () => { setHot(c.id); onTip({ c, x: l.x, y: l.y, r: l.r, n }); };
             return (
@@ -58,9 +59,9 @@ export function Pack({ coins, n, hot, setHot, loading, prices, onTip, height }: 
                 style={{ animationDelay: `${idx * 50}ms, ${-(idx * 0.7)}s`, animationDuration: `480ms, ${6 + (idx % 4)}s`, transformOrigin: `${l.x}px ${l.y}px` }}
                 onPointerEnter={show} onFocus={show} onBlur={() => { setHot(undefined); onTip(undefined); }}>
                 <circle cx={l.x} cy={l.y} r={l.r} fill={loading ? `url(#${uid}-d)` : `url(#${uid}-${big ? 'big' : 'small'})`} stroke={hot === c.id ? 'var(--tg-ink)' : 'none'} strokeWidth="2" />
-                {!loading && img && l.r >= 9 && <>
+                {!loading && img && l.r >= 6 && <>
                   <clipPath id={`${uid}-c${idx}`}><circle cx={l.x} cy={l.y} r={logo / 2} /></clipPath>
-                  <circle cx={l.x} cy={l.y} r={logo / 2 + 1.5} fill="var(--tg-card)" />
+                  <circle cx={l.x} cy={l.y} r={logo / 2} fill="var(--tg-card)" />
                   <image href={img} x={l.x - logo / 2} y={l.y - logo / 2} width={logo} height={logo} clipPath={`url(#${uid}-c${idx})`} preserveAspectRatio="xMidYMid slice" />
                 </>}
                 {!loading && !img && fits && <text x={l.x} y={l.y + size / 3} textAnchor="middle" className="tg-bubble-sym" style={{ fontSize: size, fill: big ? `var(--tg-side-${k}-ink)` : 'var(--tg-ink)' }}>{c.symbol}</text>}

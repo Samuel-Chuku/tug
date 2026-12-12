@@ -404,3 +404,30 @@ html[data-theme="dark"] .tg-tip { background: #1E2935; }
 .tg-past-res { gap: var(--tg-s-3); }
 .tg-past-big { font-weight: 700; font-size: 22px; letter-spacing: -0.01em; line-height: var(--tg-leading-snug); }
 @media (max-width: 767px) { .tg-past-row { grid-template-columns: 44px minmax(0, 1fr) auto; } .tg-past-row > :nth-child(2), .tg-hide-sm { display: none; } }
+
+/* ---------- Proof viewer ---------- */
+.tg-proof-sec { padding: var(--tg-s-4) 0; border-top: var(--tg-border-hair) solid var(--tg-line); scroll-margin-top: var(--tg-s-6); }
+.tg-proof-sec:first-child { border-top: 0; padding-top: 0; }
+.tg-proof-sec:target { background: var(--tg-card-sunk); border-radius: var(--tg-r-inner); padding-left: var(--tg-s-3); padding-right: var(--tg-s-3); }
+.tg-proof-sec h3 { font-size: var(--tg-text-16); font-weight: 650; flex-wrap: nowrap; }
+.tg-proof-sec h3 .tg-check-dot { flex: none; font-size: 11px; font-weight: 700; }
+.tg-check-dot.is-ok { background: var(--tg-proven); color: var(--tg-proven-ink); }
+.tg-check-dot.is-bad { background: var(--tg-ink); color: var(--tg-card); }
+.tg-proof-body { margin-top: var(--tg-s-3); display: grid; gap: var(--tg-s-2); padding-left: 26px; }
+.tg-kv { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: var(--tg-s-3); font-size: var(--tg-text-14); }
+.tg-kv > :first-child { color: var(--tg-ink-2); }
+.tg-break { word-break: break-all; }
+.tg-pre { margin: 0; background: var(--tg-card-sunk); border-radius: var(--tg-r-inner); padding: var(--tg-s-3); font-family: var(--tg-font-mono); font-size: var(--tg-text-12); overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 767px) { .tg-kv { grid-template-columns: 1fr; gap: 0; } .tg-proof-body { padding-left: 0; } }
+
+/* ---------- 8. Stat tiles ---------- */
+.tg-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--tg-s-3); }
+@media (min-width: 768px) { .tg-stats { gap: var(--tg-s-4); } }
+@media (min-width: 1024px) { .tg-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Phones: tiles move below the main cards, before past markets (components.md §18). */
+@media (max-width: 1023px) { .tg-main > .tg-stats { order: 1; } .tg-main > #past-markets { order: 2; } }
+.tg-stat { padding: var(--tg-s-4) var(--tg-s-5); display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--tg-ink); }
+a.tg-stat:hover { border-color: var(--tg-line); }
+.tg-stat-v { display: block; font-weight: 700; font-stretch: 118%; font-size: var(--tg-text-24); letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tg-stat-l { display: block; font-size: 13px; color: var(--tg-ink-2); }
+@media (max-width: 479px) { .tg-stat { padding: var(--tg-s-3); gap: var(--tg-s-2); } .tg-stat .tg-tile { display: none; } .tg-stat-v { font-size: var(--tg-text-20); } }

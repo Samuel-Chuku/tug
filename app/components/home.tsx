@@ -10,6 +10,7 @@ import { LineupCard } from './lineup.tsx';
 import type { Bet } from '../lib/bets.ts';
 import { BettorsCard, HowItWorksCard, TimelineCard, YourBetsCard } from './market-view.tsx';
 import { PastMarketsCard } from './past.tsx';
+import { StatTiles } from './stats.tsx';
 import { RaceCard } from './race.tsx';
 import type { Race } from '../lib/race.ts';
 import { RopeCard, type Proofs } from './rope.tsx';
@@ -41,6 +42,7 @@ export function Home() {
   const { config, markets } = tug.data, pos = (m?: Market) => m && tug.positions.find(p => p.marketId === m.id);
   return (
     <>
+      <StatTiles markets={markets} live={live} open={open} now={now} />
       <div className="tg-grid">
         <div className="tg-col">
           {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />

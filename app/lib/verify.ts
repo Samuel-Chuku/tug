@@ -180,7 +180,7 @@ export async function findSnapshot(c: Connection, m: AppMarket, kind: 0 | 1): Pr
   return replay(txs, buffer.toBase58()).find(s => s.claim.timestampS === recorded);
 }
 
-async function reclaimList(): Promise<string[] | undefined> {
+export async function reclaimList(): Promise<string[] | undefined> {
   try {
     const r = await fetch('https://build.reclaimprotocol.org/.well-known/jwks.json', { signal: AbortSignal.timeout(8_000) });
     return (await r.json())['x-reclaim-attestors'].map((a: string) => a.toLowerCase());
@@ -195,4 +195,25 @@ export async function verifyInBrowser(c: Connection, id: string): Promise<Report
   const market = decodeMarket(address.toBase58(), account.data), { toleranceS, attestors } = decodeConfig(config.data);
   const reclaimAttestors = await reclaimList(), open = await findSnapshot(c, market, 0), close = await findSnapshot(c, market, 1);
   return { market, reclaimListed: !!reclaimAttestors, ...verifyMarket({ market, toleranceS, onChainAttestors: attestors, reclaimAttestors, open, close }) };
+}
+
+/** One proof, decoded for the proof viewer: who signed it, what it asked CoinGecko, when, and the 20 prices it carries. */
+export async function inspectProof(c: Connection, id: string, kind: 0 | 1) {
+  const address = marketPda(BigInt(id));
+  const [account, config] = await c.getMultipleAccountsInfo([address, configPda()], 'confirmed');
+  if (!account || !config) throw new Error('Solana devnet has no such market');
+  const market = decodeMarket(address.toBase58(), account.data), { toleranceS, attestors } = decodeConfig(config.data);
+  const snap = await findSnapshot(c, market, kind);
+  if (!snap) return { market, toleranceS };
+  const signer = recoverSigner(snap.claim), reclaim = await reclaimList(), deadline = kind ? market.endTs : market.lockTs;
+  let request: unknown, context: unknown;
+  try { request = JSON.parse(snap.claim.parameters); } catch { request = snap.claim.parameters; }
+  try { context = JSON.parse(snap.claim.context); } catch { context = snap.claim.context; }
+  return {
+    market, toleranceS, snap, signer, deadline,
+    trusted: attestors.includes(signer), onReclaim: reclaim ? reclaim.includes(signer) : undefined,
+    request, context, requestHash: toHex(keccak(snap.claim.parameters)), hashMatches: toHex(keccak(snap.claim.parameters)) === '0x' + market.paramsHash,
+    expectedRequest: snap.claim.parameters === priceParameters([...market.a.ids, ...market.b.ids]),
+    prices: pricesIn(snap.claim),
+  };
 }

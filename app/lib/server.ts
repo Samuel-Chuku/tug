@@ -263,3 +263,23 @@ export async function getMyBets(owner: PublicKey): Promise<(import('./bets.ts').
   }
   return out.sort((x, y) => y.ts - x.ts);
 }
+
+// ---- every accepted proof, for /proofs
+
+export type ProofList = { snapshots: Record<string, Snapshot[]>; settlements: Record<string, Settlement> };
+let proofList: { at: number; value: ProofList } | undefined;
+
+/** Every snapshot the program accepted, by market id. Markets are read 4 at a time, at most 200. Each lookup is cached forever once found. */
+export async function getProofs(): Promise<ProofList> {
+  if (proofList && Date.now() - proofList.at < 60_000) return proofList.value;
+  const ms = (await getMarkets()).filter(m => m.openTs || m.closeTs).slice(0, 200), out: ProofList = { snapshots: {}, settlements: {} };
+  for (let i = 0; i < ms.length; i += 4) {
+    await Promise.all(ms.slice(i, i + 4).map(async m => {
+      const [s, settled] = await Promise.all([getSnapshots(m), getSettlement(m)]);
+      out.snapshots[m.id] = s;
+      if (settled) out.settlements[m.id] = settled;
+    }));
+  }
+  proofList = { at: Date.now(), value: out };
+  return out;
+}

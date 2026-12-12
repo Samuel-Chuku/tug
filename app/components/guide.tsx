@@ -8,6 +8,7 @@ import { useTug } from './home.tsx';
 import type { IconName } from './icons.tsx';
 import { Ext } from './icons.tsx';
 import { Card } from './ui.tsx';
+import { Figure, PayoutDiagram, ProofFlowDiagram, ReturnDiagram, Shot, TimelineDiagram } from './figures.tsx';
 
 const SECTIONS: [id: string, title: string, icon: IconName][] = [
   ['short', 'The short version', 'flag'],
@@ -32,9 +33,10 @@ export function GuidePage() {
   const { open, live, past } = tug.data && now ? arrange(tug.data.markets, now) : { open: undefined, live: undefined, past: [] };
   const settled = past.find(m => m.state === 1 || (m.state === 3 && m.winner !== 255)), current = live ?? open;
   const fee = c ? c.feeBps / 100 : 2, min = c ? Number(c.minStake) / 1e6 : 1, max = c ? Number(c.maxStake) / 1e6 : 1000, window = c ? c.toleranceS / 60 : 15;
-  const sec = (id: string, children: ReactNode) => {
+  /** A guide section: text, with a figure beside it (side) or under it (wide). */
+  const sec = (id: string, children: ReactNode, fig?: ReactNode, wide?: boolean) => {
     const [, title, icon] = SECTIONS.find(s => s[0] === id)!;
-    return <Card icon={icon} title={title} id={id}><div className="tg-prose">{children}</div></Card>;
+    return <Card icon={icon} title={title} id={id}><div className={fig ? (wide ? 'tg-split tg-split-wide' : 'tg-split') : undefined}><div className="tg-prose">{children}</div>{fig}</div></Card>;
   };
   const marketLink = current ? <Link className="tg-link" href={`/m/${current.id}`}>today&apos;s market (#{current.id})</Link> : <Link className="tg-link" href="/">today&apos;s market</Link>;
   const verifyLink = settled ? <Link className="tg-link" href={`/m/${settled.id}#verify`}>Verify on market #{settled.id}</Link> : <Link className="tg-link" href="/markets">any past market</Link>;
@@ -60,7 +62,7 @@ export function GuidePage() {
               <li><b>Winners share the pool.</b> The winning side splits everything that was bet, minus a {fee}% fee, in proportion to each bet.</li>
             </ol>
             <p>Everything runs on Solana devnet with test USDC. No real money is involved. Start at {marketLink}, or see <Link className="tg-link" href="/markets">every past market</Link>.</p>
-          </>)}
+          </>, <Figure caption={<>A finished market: the rope ends at the winner, and the result links to the transaction that proved it. <Link className="tg-link" href="/markets">See all past markets</Link>.</>} wide><Shot name="rope" w={1800} h={702} alt="A settled market card: Real World Assets returned −0.51%, Gaming +0.02%. Gaming wins by 0.53%, proven on Solana." /></Figure>, true)}
 
           {sec('duels', <>
             <p>Each market is a duel between two CoinGecko categories. The pairings come from a fixed rotation, so nobody picks a matchup after seeing prices:</p>
@@ -76,7 +78,7 @@ export function GuidePage() {
             </ul>
             <p>The slot&apos;s position in the day decides which duel comes next. If either category can&apos;t fill a basket of 10 coins that day, that duel is skipped and the next one in the rotation is used.</p>
             <p><b>Timing.</b> Markets lock at 00:00, 06:00, 12:00 or 18:00 UTC. Each one opens for betting 6 hours before its lock, so while one market is being measured, the next is already taking bets. After lock the market runs for 6 hours, then settles.</p>
-          </>)}
+          </>, <Figure caption="Example times for a market that locks at 12:00 UTC."><TimelineDiagram /></Figure>)}
 
           {sec('baskets', <>
             <p>When a market is created, Tug reads each category from CoinGecko, sorted by market cap, and drops any coin that:</p>
@@ -88,7 +90,7 @@ export function GuidePage() {
             </ul>
             <p>The 10 largest coins left form the basket. Each coin is weighted by its market cap, with no coin above 25%, so one giant can&apos;t decide the result alone. The coins and weights are written on-chain when the market is created and can&apos;t change afterwards.</p>
             <p>You can see both baskets in the line-ups on {marketLink}: bubble size is the coin&apos;s weight, and the colour shows how it has moved since lock.</p>
-          </>)}
+          </>, <Figure caption="The line-ups: each bubble is a coin, sized by its weight in the basket." wide><Shot name="lineup" w={1800} h={888} alt="Line-ups: two clusters of coin bubbles, one per basket, sized by weight." /></Figure>, true)}
 
           {sec('betting', <>
             <ul>
@@ -98,7 +100,7 @@ export function GuidePage() {
               <li><b>Betting closes at lock.</b> After that, nobody can enter, so no one can bet once the starting prices are known.</li>
             </ul>
             <p>Your USDC goes into a vault controlled by the program, not by the Tug team. Only the program&apos;s rules can pay it out.</p>
-          </>)}
+          </>, <Figure caption="The bet form shows your payout before you sign."><div className="tg-shot-narrow"><Shot name="bet" w={880} h={1199} alt="The bet form: a countdown to lock, two side buttons, an amount of 10 USDC and the payout if that side wins." /></div></Figure>)}
 
           {sec('prices', <>
             <p>Two price snapshots decide every market: the <b>starting prices</b> at lock and the <b>final prices</b> 6 hours later. Each snapshot is one request to CoinGecko&apos;s API for all 20 coins.</p>
@@ -108,7 +110,7 @@ export function GuidePage() {
               <li>Only then does the program read each coin&apos;s price out of the signed response and store it. If two valid proofs arrive, the earlier one wins, so nobody can wait for a better moment.</li>
             </ol>
             <p>Each proof can be opened in full. {settled ? <>For example, the <Link className="tg-link" href={`/m/${settled.id}/proof/start`}>starting proof</Link> and <Link className="tg-link" href={`/m/${settled.id}/proof/final`}>final proof</Link> of market #{settled.id}.</> : 'Every settled market links to its proofs.'}</p>
-          </>)}
+          </>, <Figure caption="One request, one signature, four checks on-chain." wide><ProofFlowDiagram /></Figure>, true)}
 
           {sec('winner', <>
             <p>Each basket&apos;s return is the weighted average of its coins&apos; price changes from the starting prices to the final prices:</p>
@@ -116,7 +118,7 @@ export function GuidePage() {
             <p><b>Example</b> (made-up numbers): a basket with three coins weighted 50%, 30% and 20% that moved +3%, +1% and −2% returns 0.5 × 3 + 0.3 × 1 + 0.2 × (−2) = <b>+1.40%</b>.</p>
             <p>The side with the higher return wins. It&apos;s relative: if both baskets fall, the one that fell less wins. The program computes both returns itself, on-chain, from the proven prices. Nobody enters a result by hand.</p>
             <p>On the home page the rope shows this live. It leans toward the side that&apos;s ahead, and those live numbers are marked as estimates from current prices until the final proof lands.</p>
-          </>)}
+          </>, <Figure caption="Example with made-up numbers. Real baskets have 10 coins."><ReturnDiagram /></Figure>)}
 
           {sec('payout', <>
             <p>All bets on both sides form one pool. When the market settles:</p>
@@ -127,7 +129,7 @@ export function GuidePage() {
             <div className="tg-well tg-eq tg-mono">your payout = your bet × (pool − fee) ÷ winning side&apos;s total</div>
             <p><b>Example:</b> 60 USDC is on A and 40 USDC on B, so the pool is 100 and the fee is {fee}. B wins, so B&apos;s 40 USDC of bets share {100 - fee} USDC. A 10 USDC bet on B gets 10 × {100 - fee} ÷ 40 = <b>{(10 * (100 - fee) / 40).toFixed(2)} USDC</b>. The side with less money on it pays more per USDC if it wins.</p>
             <p><b>Collecting.</b> Winnings aren&apos;t sent automatically. Once the market settles, a <b>Claim</b> button appears in <Link className="tg-link" href="/bets">your bets</Link> and on the market&apos;s page. One transaction pays you. Claim within 30 days: after that, anything left in the market can be swept to the treasury.</p>
-          </>)}
+          </>, <Figure caption="The same example, drawn."><PayoutDiagram fee={fee} /></Figure>)}
 
           {sec('refunds', <>
             <p>The program voids a market, and every bet can be refunded in full with no fee, when:</p>
@@ -154,7 +156,7 @@ export function GuidePage() {
               <li><b>From the command line.</b> The verify tool runs the same 21 checks and needs no keys: <code className="tg-mono">npm run verify -- &lt;market id&gt;</code></li>
               <li><b>On Solscan.</b> Every bet, proof, settlement and claim is a public transaction. The program is <Out href={`https://solscan.io/account/${PROGRAM.toBase58()}?cluster=devnet`}>{PROGRAM.toBase58().slice(0, 8)}…</Out></li>
             </ol>
-          </>)}
+          </>, <Figure caption={<>The Verify panel after a run: 21 of 21 checks, each with a link to its evidence. {settled && <Link className="tg-link" href={`/m/${settled.id}#verify`}>Run it yourself</Link>}</>} wide><Shot name="verify" w={1800} h={849} alt="Verify this result: Result verified, 21 of 21 checks passed, in three groups: starting prices, final prices and result." /></Figure>, true)}
 
           {sec('trust', <>
             <p>Proofs remove most of the trust, but not all of it. You still trust that:</p>

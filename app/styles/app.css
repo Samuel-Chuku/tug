@@ -435,28 +435,65 @@ a.tg-stat:hover { border-color: var(--tg-line); }
 /* ---- dedicated pages: past markets footer, how-it-works guide ---- */
 .tg-past-foot { margin-top: var(--tg-s-3); align-items: center; }
 .tg-past-all, .tg-how-more { margin-top: var(--tg-s-4); }
-.tg-guide-head { display: grid; gap: var(--tg-s-2); max-width: 760px; padding: var(--tg-s-4) 0 var(--tg-s-2); }
-.tg-guide-head h1 { font-size: var(--tg-text-40); line-height: var(--tg-leading-tight); font-weight: 750; font-stretch: var(--tg-semiwide); letter-spacing: -0.01em; }
-.tg-guide-head p { font-size: var(--tg-text-16); line-height: var(--tg-leading-body); color: var(--tg-ink-2); }
+.tg-guide-head { display: grid; gap: var(--tg-s-3); max-width: 960px; padding: var(--tg-s-4) 0 var(--tg-s-2); }
+.tg-guide-head h1 { font-size: var(--tg-text-52); line-height: var(--tg-leading-tight); font-weight: 750; font-stretch: var(--tg-semiwide); letter-spacing: -0.01em; }
+.tg-guide-head p { font-size: var(--tg-text-20); line-height: 1.55; color: var(--tg-ink); }
 .tg-guide { display: grid; gap: var(--tg-s-4); align-items: start; }
-@media (min-width: 1024px) { .tg-guide { grid-template-columns: 260px minmax(0, 880px); } }
+@media (min-width: 1024px) { .tg-guide { grid-template-columns: 240px minmax(0, 1fr); } }
 .tg-toc { display: grid; gap: var(--tg-s-2); }
 @media (min-width: 1024px) { .tg-toc { position: sticky; top: var(--tg-s-6); } }
 @media (max-width: 1023px) { .tg-toc { display: none; } }
 .tg-toc ol { list-style: none; padding: 0; display: grid; gap: var(--tg-s-1); }
-.tg-toc a { display: flex; gap: var(--tg-s-3); align-items: baseline; padding: var(--tg-s-2) var(--tg-s-3); border-radius: var(--tg-r-control); color: var(--tg-ink-2); text-decoration: none; font-size: var(--tg-text-14); }
+.tg-toc a { display: flex; gap: var(--tg-s-3); align-items: baseline; padding: var(--tg-s-2) var(--tg-s-3); border-radius: var(--tg-r-control); color: var(--tg-ink); text-decoration: none; font-size: var(--tg-text-16); }
 .tg-toc a:hover { color: var(--tg-ink); background: var(--tg-card-sunk); }
 .tg-toc .tg-mono { font-size: var(--tg-text-12); color: var(--tg-ink-3); }
 .tg-guide [id] { scroll-margin-top: var(--tg-s-6); }
-.tg-prose { display: grid; gap: var(--tg-s-3); font-size: 15px; line-height: var(--tg-leading-body); color: var(--tg-ink-2); max-width: 760px; }
-.tg-prose b { color: var(--tg-ink); font-weight: 650; }
-.tg-prose ul { padding-left: var(--tg-s-5); display: grid; gap: var(--tg-s-2); }
+.tg-prose { display: grid; gap: var(--tg-s-4); font-size: 17px; line-height: 1.65; color: var(--tg-ink); max-width: 72ch; align-content: start; }
+.tg-guide .tg-card-title { font-size: var(--tg-text-24); }
+.tg-guide .tg-card-body { padding-top: var(--tg-s-6); }
+.tg-prose b { color: var(--tg-ink); font-weight: 700; }
+.tg-prose ul { padding-left: var(--tg-s-5); display: grid; gap: var(--tg-s-3); }
 .tg-prose .tg-link { color: var(--tg-ink); font-weight: 500; }
 .tg-prose .tg-link svg { margin-left: 2px; vertical-align: -1px; }
-.tg-prose code { font-size: 13px; background: var(--tg-card-sunk); padding: 2px 6px; border-radius: var(--tg-r-chip); color: var(--tg-ink); white-space: nowrap; }
+.tg-prose code { font-size: 15px; background: var(--tg-card-sunk); padding: 2px 6px; border-radius: var(--tg-r-chip); color: var(--tg-ink); white-space: nowrap; }
 .tg-steps { list-style: none; padding: 0; display: grid; gap: var(--tg-s-3); counter-reset: step; }
-.tg-steps li { counter-increment: step; position: relative; padding-left: 40px; min-height: 28px; padding-top: 2px; }
+.tg-steps li { counter-increment: step; position: relative; padding-left: 44px; min-height: 32px; padding-top: 2px; }
 .tg-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 7px; background: var(--tg-band); color: var(--tg-band-ink); font-family: var(--tg-font-mono); font-weight: 600; font-size: 13px; display: grid; place-items: center; }
-.tg-eq { font-size: 14px; color: var(--tg-ink); overflow-x: auto; white-space: nowrap; }
+.tg-eq { font-size: 16px; color: var(--tg-ink); overflow-x: auto; white-space: nowrap; }
 .tg-duels { list-style: none; padding: 0 !important; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--tg-s-2) var(--tg-s-4) !important; }
-.tg-duels li { padding: var(--tg-s-2) var(--tg-s-3); border-radius: var(--tg-r-control); background: var(--tg-card-sunk); color: var(--tg-ink); font-size: var(--tg-text-14); }
+.tg-duels li { padding: var(--tg-s-3) var(--tg-s-4); border-radius: var(--tg-r-control); background: var(--tg-card-sunk); color: var(--tg-ink); font-size: var(--tg-text-16); }
+
+/* ---- proofs page ---- */
+.tg-scroll-x { overflow-x: auto; }
+.tg-proofs td { height: 56px; }
+.tg-proof-name { display: grid; text-decoration: none; }
+.tg-proof-name b { font-size: var(--tg-text-14); font-weight: 650; color: var(--tg-ink); }
+.tg-proof-name:hover b { text-decoration: underline; text-underline-offset: 2px; }
+.tg-proof-ev { justify-content: flex-end; }
+.tg-signer-ok { width: 16px; height: 16px; border-radius: 50%; background: var(--tg-proven); color: var(--tg-proven-ink); display: inline-grid; place-items: center; }
+.tg-signer-ok svg { width: 9px; height: 9px; }
+.tg-check-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--tg-s-2); }
+.tg-check-form .tg-input input { text-align: left; font-size: var(--tg-text-16); }
+@media (max-width: 479px) { .tg-check-form { grid-template-columns: 1fr; } }
+
+/* guide figures: text beside a figure on wide screens, figure under text otherwise */
+.tg-split { display: grid; gap: var(--tg-s-6); align-items: start; }
+@media (min-width: 1280px) { .tg-split:not(.tg-split-wide) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--tg-s-10); } }
+.tg-split-wide .tg-prose { max-width: 96ch; }
+.tg-fig-wide { max-width: 1080px; }
+.tg-fig { margin: 0; display: grid; gap: var(--tg-s-3); }
+.tg-fig-body { background: var(--tg-card-sunk); border-radius: var(--tg-r-inner); padding: var(--tg-s-5); border: var(--tg-border-hair) solid var(--tg-line); }
+.tg-fig figcaption { font-size: var(--tg-text-14); color: var(--tg-ink-2); line-height: var(--tg-leading-body); }
+.tg-diagram { display: block; width: 100%; height: auto; }
+.tg-shot { display: block; width: 100%; height: auto; border-radius: var(--tg-r-inner); box-shadow: var(--tg-elev); }
+html[data-theme="dark"] .tg-shot { box-shadow: none; border: var(--tg-border-hair) solid var(--tg-card-border); }
+html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-dark { display: none; }
+.tg-shot-narrow { max-width: 400px; margin: 0 auto; }
+.tg-pair { display: grid; gap: var(--tg-s-4); align-items: start; }
+@media (min-width: 1024px) { .tg-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tg-nowrap { white-space: nowrap; }
+.tg-proof-ev { flex-wrap: nowrap; white-space: nowrap; }
+.tg-proofs td, .tg-proofs th { padding-right: var(--tg-s-4); }
+.tg-show-sm { display: none; }
+@media (max-width: 767px) { .tg-show-sm { display: block; } .tg-proofs .tg-hide-sm { display: none; } .tg-proof-name b { white-space: nowrap; } }
+@media (max-width: 767px) { .tg-fig-body { padding: var(--tg-s-3); overflow-x: auto; } .tg-fig-body .tg-diagram { min-width: 520px; } }

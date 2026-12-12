@@ -6,7 +6,7 @@ import type { Market } from '../lib/tug.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { clock } from './rope.tsx';
 
-function Tile({ icon, value, label, href }: { icon: IconName; value: string; label: string; href?: string }) {
+export function Tile({ icon, value, label, href }: { icon: IconName; value: string; label: string; href?: string }) {
   const body = <><Icon name={icon} /><div><b className="tg-stat-v">{value}</b><span className="tg-stat-l">{label}</span></div></>;
   return href ? <Link href={href} className="tg-card tg-stat">{body}</Link> : <div className="tg-card tg-stat">{body}</div>;
 }

@@ -150,3 +150,15 @@ test('bets are read from enter calls on this market only', async () => {
   assert.deepEqual(entersIn([raw(tug.enterIx(me, m, 1, 12_345n))], m.toBase58()), [{ owner: me.toBase58(), side: 1, amount: 12_345n }]);
   assert.deepEqual(entersIn([raw(tug.enterIx(me, other, 0, 5n)), raw(tug.claimIx(me, m)), raw(tug.createAtaIx(me))], m.toBase58()), []);
 });
+
+test('proof rows list every accepted proof newest first, with time after the boundary and whether the signer is listed', async () => {
+  const { proofRows, offset } = await import('../lib/proofs.ts');
+  const m1 = market({ id: '1', lockTs: 1000, endTs: 22600 }), m2 = market({ id: '2', lockTs: 22600, endTs: 44200 });
+  const rows = proofRows([m1, m2], {
+    '1': [{ kind: 'open', ts: 1134, attestor: '0xAB', tx: 'o1' }, { kind: 'close', ts: 22750, attestor: '0xab', tx: 'c1' }],
+    '2': [{ kind: 'open', ts: 22750, attestor: '0xcd', tx: 'o2' }],
+  }, ['0xab']);
+  assert.deepEqual(rows.map(r => r.tx), ['c1', 'o2', 'o1']);
+  assert.deepEqual(rows.map(r => [r.kind, r.after, r.listed]), [['final', 150, true], ['start', 150, false], ['start', 134, true]]);
+  assert.equal(offset(134), '+2m 14s');
+});

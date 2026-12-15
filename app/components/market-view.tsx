@@ -93,26 +93,34 @@ export function HowItWorksCard({ config }: { config?: Config }) {
 
 /** Everyone who bet on this market, newest first, six at a time (Samuel, 12 Dec). */
 export function BettorsCard({ m, bets, error }: { m: Market; bets?: Bet[]; error?: string }) {
-  const [page, setPage] = useState(0), per = 6, pages = Math.max(1, Math.ceil((bets?.length ?? 0) / per)), rows = bets?.slice(page * per, page * per + per) ?? [];
+  const [page, setPage] = useState(0), per = 8, pages = Math.max(1, Math.ceil((bets?.length ?? 0) / per)), rows = bets?.slice(page * per, page * per + per) ?? [];
   const label = (n: number) => (n === 0 ? m.a.label : m.b.label);
-  const time = (ts: number) => new Date(ts * 1000).toISOString().slice(5, 16).replace('T', ' ').replace(/^(\d\d)-(\d\d)/, (_, mo, d) => `${Number(d)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(mo) - 1]},`) + ' UTC';
+  const time = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 16) + ' UTC';
+  const amt = (a: string) => (Number(a) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
-    <Card icon="list" title="Bets on this market" sub={bets ? `${bets.length} ${bets.length === 1 ? 'bet' : 'bets'}, newest first. Each one links to its transaction.` : 'Reading bets from Solana…'}
-      right={bets && bets.length > per && <span className="tg-row"><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><button type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button></span>}>
+    <Card icon="list" title="Bets on this market" sub={bets ? `${bets.length} ${bets.length === 1 ? 'bet' : 'bets'}, newest first. Each links to its Solana transaction.` : 'Reading bets from Solana…'}>
       {error && !bets && <p className="tg-error">Couldn&apos;t read the bets from Solana devnet. Retrying shortly.</p>}
       {bets && bets.length === 0 && <div className="tg-well tg-empty"><b>No bets yet</b><p>Bets appear here as soon as they land on Solana.</p></div>}
-      {rows.length > 0 && <ul className="tg-list">{rows.map(b => (
-        <li key={b.tx + b.owner}>
-          <Badge side={b.side} />
-          <div className="tg-list-main">
-            <b><span className="tg-mono" title={b.owner}>{short(b.owner)}</span> backed {label(b.side)}</b>
-            <span>{time(b.ts)}{b.team && <> · <span className="tg-hatch-sq" aria-hidden="true" />team starter bet</>}</span>
-          </div>
-          <span className="tg-mono" style={{ fontWeight: 600 }}>{(Number(b.amount) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC</span>
-          <a className="tg-link tg-small" href={solscan(b.tx)} target="_blank" rel="noopener" aria-label={`Transaction ${short(b.tx)} on Solscan`}><Ext /></a>
-        </li>
-      ))}</ul>}
-      {bets && bets.length > per && <p className="tg-note tg-mono">{page * per + 1}–{Math.min(bets.length, page * per + per)} of {bets.length}</p>}
+      {rows.length > 0 && (
+        <table className="tg-table tg-bets">
+          <thead><tr><th>Side</th><th>Wallet</th><th className="tg-bets-time">Time</th><th>Amount</th><th><span className="tg-sr">Transaction</span></th></tr></thead>
+          <tbody>{rows.map(b => (
+            <tr key={b.tx + b.owner}>
+              <td><span className="tg-row tg-nowrap"><Badge side={b.side} /><span className="tg-bets-side">{label(b.side)}</span></span></td>
+              <td><span className="tg-mono tg-small" title={b.owner}>{short(b.owner)}</span>{b.team && <span className="tg-bets-team"><span className="tg-hatch-sq" aria-hidden="true" />team</span>}</td>
+              <td className="tg-mono tg-small tg-bets-time">{time(b.ts)}</td>
+              <td className="tg-mono"><b>{amt(b.amount)}</b> <span className="tg-faint">USDC</span></td>
+              <td><a className="tg-link" href={solscan(b.tx)} target="_blank" rel="noopener" aria-label={`Transaction ${short(b.tx)} on Solscan`}><Ext /></a></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+      {bets && bets.length > per && (
+        <div className="tg-bets-foot">
+          <span className="tg-mono tg-small tg-muted">{page * per + 1}–{Math.min(bets.length, page * per + per)} of {bets.length}</span>
+          <span className="tg-row"><button type="button" className="tg-btn tg-btn-2 tg-btn-xs" disabled={page === 0} onClick={() => setPage(page - 1)}>← Newer</button><button type="button" className="tg-btn tg-btn-2 tg-btn-xs" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Older →</button></span>
+        </div>
+      )}
     </Card>
   );
 }

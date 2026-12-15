@@ -94,11 +94,9 @@ export function MarketPage({ id, initial, market }: { id: string; initial?: Init
       <div id="verify" className="tg-verify-pair"><VerifyCard m={m} proofs={proofs.data} />{m.openTs > 0 && <TamperCard m={m} />}</div>
       <div className="tg-grid">
         <LineupCard m={m} prices={prices.data} race={race.data} error={prices.error} />
-        <div className="tg-col">
-          <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
-          <BettorsCard m={m} bets={bets.data?.bets} error={bets.error} />
-        </div>
+        <TimelineCard m={m} proofs={proofs.data} toleranceS={config.toleranceS} now={now} />
       </div>
+      <BettorsCard m={m} bets={bets.data?.bets} error={bets.error} />
     </>
   );
 }

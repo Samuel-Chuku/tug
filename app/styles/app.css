@@ -585,3 +585,10 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 .tg-betbar-more { padding: var(--tg-s-2) 0 var(--tg-s-1); display: grid; gap: 4px; color: var(--tg-ink-2); }
 .tg-betbar-more p { margin: 0; }
 .tg-quick > .tg-btn { justify-self: start; }
+
+/* Bets on this market: one line per bet */
+.tg-bets td { height: 44px; }
+.tg-bets-side { font-weight: 600; white-space: nowrap; }
+.tg-bets-team { margin-left: var(--tg-s-2); font-size: 11px; color: var(--tg-ink-2); display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 6px; border: var(--tg-border-hair) solid var(--tg-line); }
+.tg-bets-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--tg-s-3); }
+@media (max-width: 479px) { .tg-bets-time { display: none; } }

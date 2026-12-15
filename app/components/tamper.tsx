@@ -4,9 +4,12 @@ import { useState } from 'react';
 import { useConnection } from '@solana/wallet-adapter-react';
 import type { Market } from '../lib/tug.ts';
 import type { tamperInBrowser } from '../lib/verify.ts';
-import { Card } from './ui.tsx';
+import { Card, solscan } from './ui.tsx';
+import { Ext } from './icons.tsx';
 
 type Result = Awaited<ReturnType<typeof tamperInBrowser>>;
+/** A forged proof sent to the real program on devnet (keeper/src/tamper-demo.ts), refused with UnknownAttestor. */
+const REFUSED_TX = 'fegEZnyfrALnsbiuL161K49v2DBupC2BWpXLGzyCFtSHRxXjGHj3AwofaKHr1emZ9hCM5iDruyMT4AnSbbiauN2';
 const short = (a: string) => (/^0x[0-9a-f]{40}$/i.test(a) ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
 export function TamperCard({ m }: { m: Market }) {
@@ -41,6 +44,7 @@ export function TamperCard({ m }: { m: Market }) {
             </li>
           </ul>
           <p className="tg-small tg-muted">{r.report.checks.filter(c => !c.ok).length} of {r.report.checks.length} starting-price checks fail on the edited copy. Your browser did this; nothing was sent. Prices: Data by CoinGecko API.</p>
+          <p className="tg-small">We sent a proof forged exactly like this to the Tug program on devnet. It refused it: <b>UnknownAttestor</b>. <a className="tg-link" href={solscan(REFUSED_TX)} target="_blank" rel="noopener">View the failed transaction <Ext /></a></p>
           <button type="button" className="tg-btn tg-btn-2 tg-btn-sm" onClick={() => setR(undefined)}>Reset</button>
         </div>
       )}

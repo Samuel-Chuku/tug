@@ -9,7 +9,15 @@ import '../styles/app.css';
 const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });
 const plex = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-plex-mono', display: 'swap' });
 
-export const metadata: Metadata = { title: 'Tug: back a crypto narrative', description: '6-hour head-to-head markets on crypto narratives, settled on Solana with proven CoinGecko prices.' };
+const TITLE = 'Tug: back a crypto narrative';
+const DESCRIPTION = 'Head-to-head markets on crypto narratives. Every settlement is proven from CoinGecko and checked on Solana.';
+export const metadata: Metadata = {
+  metadataBase: new URL('https://tug.hirving.dev'),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { title: TITLE, description: DESCRIPTION, url: 'https://tug.hirving.dev', siteName: 'Tug', type: 'website' },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
+};
 
 // Sets the theme before first paint: the saved choice, else the system setting.
 const THEME = `try{var t=localStorage.getItem('tg-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}`;

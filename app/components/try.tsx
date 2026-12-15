@@ -82,7 +82,7 @@ export function TryFlow({ markets, now, limit }: { markets: Market[]; now: numbe
       <section className="tg-card tg-try" aria-labelledby="try-title">
         <div className="tg-try-head">
           <div>
-            <h1 id="try-title" className="tg-hero-title">Try Tug in about 10 minutes</h1>
+            <h1 id="try-title" className="tg-hero-title">Try Tug in about 12 minutes</h1>
             <p className="tg-hero-sub">A real market on Solana devnet, with real CoinGecko prices proven on-chain. Only the money is test money.</p>
           </div>
           <span className="tg-chip tg-chip-clock">{left} of {limit} left today</span>

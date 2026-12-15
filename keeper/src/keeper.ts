@@ -5,6 +5,8 @@ import { CAP, fileBudget, WARN, type Budget } from './lib/budget.ts';
 import { ChainError, exists, getConfig, getMarket, send } from './lib/chain.ts';
 import { alert } from './lib/log.ts';
 import { checkProof, fetchProof, toClaim, type Proof } from './lib/proof.ts';
+import { refuseForgery } from './lib/forgery.ts';
+import { log } from './lib/log.ts';
 import { bufferPda, closeBufferIx, createMarketIx, encodeClaim, initBufferIx, settleIx, submitSnapshotIx, voidIfStaleIx, writeBufferIx, type Kind, type Market } from './lib/tug.ts';
 import { buildDuel, type MakerDeps } from './market-maker.ts';
 import type { SnapDeps } from './snapshotter.ts';
@@ -51,6 +53,13 @@ export function snapDeps(keeper: KeyPairSigner, attestors: () => string[], treas
     },
     settle: async m => send(keeper, [await settleIx(m, treasury() as any)]),
     void: async m => send(keeper, [await voidIfStaleIx(m.address)]),
+    forgery: async (m, p) => {
+      const mark = new URL(`${m.id}-forged.txt`, dir);
+      if (fs.existsSync(mark)) return;
+      const r = await refuseForgery(keeper, m, p);
+      fs.writeFileSync(mark, r.sig);
+      log('forgery_refused', { market: m.id, coin: r.coin, tx: r.sig });
+    },
   };
 }
 

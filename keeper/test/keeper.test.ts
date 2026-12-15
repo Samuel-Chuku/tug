@@ -195,6 +195,22 @@ test('a valid proof is resubmitted until it lands, without fetching again', asyn
   assert.deepEqual([fetched, calls], [1, 12]); assert.match(r.alerts.at(-1)!, /accepted/); assert.equal(r.alerts.length, 2);
 });
 
+test('the program is shown a forged copy only after a starting proof is accepted, and a failure never blocks settlement', async () => {
+  const sent: string[] = [];
+  const ok = rig({ forgery: async m => { sent.push(String(m.id)); } });
+  await ok.advance(market(), CFG); // starting proof fetched and accepted
+  assert.deepEqual(sent, ['1']);
+  const refused = rig({ submit: async () => { throw new Error('program refused'); }, forgery: async m => { sent.push(`bad-${m.id}`); } });
+  await refused.advance(market(), CFG);
+  assert.deepEqual(sent, ['1']); // no forgery when the real proof did not land
+  const closing = rig({ forgery: async m => { sent.push(`close-${m.id}`); } }); closing.clock.t = LOCK + SIX_H + 130;
+  await closing.advance(market({ openTs: LOCK + 90 }), CFG);
+  assert.deepEqual(sent, ['1']); // never for the final proof
+  const broken = rig({ forgery: async () => { throw new Error('rpc down'); } });
+  await broken.advance(market(), CFG);
+  assert.equal(broken.n.submitted, 1); assert.match(broken.alerts.at(-1)!, /accepted/);
+});
+
 test('settle keeps retrying, with growing gaps', async () => {
   let calls = 0; const r = rig({ settle: async () => { calls++; throw new Error('rpc down'); } }); r.clock.t = LOCK + SIX_H + 1000;
   const m = market({ openTs: 1, closeTs: 1 });

@@ -40,6 +40,8 @@ export type SnapDeps = {
   fetchProof(ids: string[], message: string): Promise<Proof>;
   checkProof(p: Proof, ids: string[], window: { from: number; to: number }): Promise<void>;
   submit(m: Market, kind: Kind, p: Proof): Promise<string>;
+  /** Optional: after a starting proof is accepted, show the program refusing a forged copy of it (once per market). */
+  forgery?(m: Market, p: Proof): Promise<void>;
   settle(m: Market): Promise<string>;
   void(m: Market): Promise<string>;
   alert(text: string): Promise<void>;
@@ -85,6 +87,8 @@ export function makeSnapshotter(d: SnapDeps) {
       const tx = await d.submit(m, kind, proof);
       tries.delete(key); submits.delete(key);
       await d.alert(`Market #${m.id}: ${name} snapshot accepted. tx ${tx}`);
+      // Best effort, after the real proof: it can never delay or block settlement.
+      if (kind === OPEN && d.forgery) await d.forgery(m, proof).catch(e => log('forgery_failed', { market: m.id, error: errorText(e) }));
     } catch (e) {
       submits.set(key, { n: t.n + 1, next: d.now() + 30 });
       if (t.n === 0) await d.alert(`Market #${m.id}: ${name} proof is ready but Solana refused it (${errorText(e)}). Retrying.`);

@@ -25,7 +25,7 @@ Every rule has a test named after it that fails when the rule is broken.
 
 | Failure | What the program does | Test | See it live |
 |---|---|---|---|
-| A price is edited after signing | Rejects the proof: the recovered signer is not a trusted attestor | `the real proof fails once any signed byte changes` | **Try to tamper** on any market page; `npm run verify -- 202612122 --tamper`; the program refusing it on devnet: [failed transaction](https://solscan.io/tx/fegEZnyfrALnsbiuL161K49v2DBupC2BWpXLGzyCFtSHRxXjGHj3AwofaKHr1emZ9hCM5iDruyMT4AnSbbiauN2?cluster=devnet), reproducible with `npm run tamper-demo` (keeper key needed) |
+| A price is edited after signing | Rejects the proof: the recovered signer is not a trusted attestor | `the real proof fails once any signed byte changes` | **Try to tamper** on any market page; `npm run verify -- 202612122 --tamper`; the program refusing it on devnet: [failed transaction](https://solscan.io/tx/fegEZnyfrALnsbiuL161K49v2DBupC2BWpXLGzyCFtSHRxXjGHj3AwofaKHr1emZ9hCM5iDruyMT4AnSbbiauN2?cluster=devnet), reproducible with `npm run tamper-demo` (keeper key needed). From 15 Dec the keeper does this for every market right after its starting proof lands, and each market page links its own refused transaction |
 | Proof from an unknown or removed attestor | Rejects | `an unknown attestor key is rejected`, `a removed attestor can no longer sign snapshots` | |
 | Proof for other coins, another request or another currency | Rejects | `a claim for a different request is rejected`, `a proof for other coins or another currency is caught` | |
 | Proof taken before or long after the deadline | Rejects | `the proof timestamp must be inside the window`, `a backdated proof submitted hours later is rejected` | |

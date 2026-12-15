@@ -594,3 +594,11 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 @media (max-width: 479px) { .tg-bets-time { display: none; } }
 .tg-claimed { display: inline-flex; align-items: center; gap: var(--tg-s-2); flex-wrap: wrap; font-size: var(--tg-text-14); white-space: nowrap; }
 .tg-betbar-row .tg-claimed { margin-right: var(--tg-s-2); }
+
+/* Try to tamper: the program's own refusal (void styling, no red: tug-ui) */
+.tg-refused { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--tg-s-3); padding: var(--tg-s-3) var(--tg-s-3) var(--tg-s-3) var(--tg-s-5); margin: var(--tg-s-3) 0; border-radius: var(--tg-r-inner); background: var(--tg-card-sunk); border: var(--tg-border-hair) solid var(--tg-line); }
+.tg-refused::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--tg-hatch), var(--tg-card); border-radius: var(--tg-r-inner) 0 0 var(--tg-r-inner); }
+.tg-refused-x { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--tg-band); color: var(--tg-band-ink); font-weight: 700; }
+.tg-refused b { display: block; font-size: var(--tg-text-14); }
+.tg-refused p { margin: 4px 0 var(--tg-s-3); color: var(--tg-ink-2); }
+.tg-refused .tg-btn { width: 100%; white-space: nowrap; gap: 6px; font-size: 11px; letter-spacing: 0.04em; }

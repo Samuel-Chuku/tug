@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { DUELS } from '../../keeper/src/duels.ts';
 import { isQuick, type Market } from '../lib/tug.ts';
 import { clock } from './rope.tsx';
@@ -15,62 +14,9 @@ type Step = 'idle' | 'wallet' | 'funding' | 'pick' | 'starting';
 /** Markets whose result is proven: settled with both price proofs on Solana. */
 export const provenCount = (ms: Market[]) => ms.filter(m => (m.state === 1 || (m.state === 3 && m.winner !== 255)) && m.openTs && m.closeTs).length;
 
-export function Hero({ markets, now }: { markets: Market[]; now: number }) {
-  const { select, wallet, publicKey, connect, wallets } = useWallet();
-  const router = useRouter();
-  const [step, setStep] = useState<Step>('idle'), [error, setError] = useState<string>(), [note, setNote] = useState<string>();
+/** Home page band: the claim, the proof count, and the way in for judges. */
+export function Hero({ markets }: { markets: Market[]; now: number }) {
   const n = provenCount(markets);
-  const entering = markets.filter(m => isQuick(m) && m.state === 0 && now < m.lockTs - 20);
-  const usingTest = wallet?.adapter.name === TestWalletName;
-
-  // 1. the test wallet is selected: connect it. 2. connected: fund it.
-  useEffect(() => {
-    if (step !== 'wallet' || !usingTest) return;
-    // Let the wallet provider attach to the newly selected wallet first, then connect.
-    if (!publicKey) { const t = setTimeout(() => connect().catch(() => { setError('The test wallet could not start in this browser. Try another browser, or connect Phantom.'); setStep('idle'); }), 50); return () => clearTimeout(t); }
-    setStep('funding');
-    void (async () => {
-      try {
-        const r = await fetch('/api/faucet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: publicKey.toBase58() }), signal: AbortSignal.timeout(60_000) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error ?? 'Test money could not be sent.');
-        setNote(j.already ? 'Your test wallet already has test money.' : `Your test wallet got ${(Number(j.usdc) / 1e6).toFixed(2)} test USDC and a little SOL for fees.`);
-        window.dispatchEvent(new Event('tg-funds'));
-        setStep('pick');
-      } catch (e) {
-        setError(e instanceof Error && e.name !== 'TimeoutError' ? e.message : 'The faucet took too long. Try again.');
-        setStep('idle');
-      }
-    })();
-  }, [step, usingTest, publicKey, connect]);
-
-  const start = () => {
-    setError(undefined); setNote(undefined);
-    if (usingTest && publicKey) return setStep('wallet');
-    select(TestWalletName); setStep('wallet');
-  };
-
-  const pick = async (duel: number) => {
-    setStep('starting'); setError(undefined);
-    try {
-      const r = await fetch('/api/quick-tug', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ duel }), signal: AbortSignal.timeout(60_000) });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) return router.push(`/m/${j.id}`);
-      if (j.join) { setError(j.error); setStep('pick'); return; }
-      throw new Error(j.error ?? 'The quick tug could not be started.');
-    } catch (e) {
-      setError(e instanceof Error && e.name !== 'TimeoutError' ? e.message : 'Starting took too long. Nothing was charged. Try again.');
-      setStep('pick');
-    }
-  };
-
-  const real = wallets.find(w => w.adapter.name !== TestWalletName && w.readyState === WalletReadyState.Installed);
-  const connectReal = () => {
-    if (!real) return window.open('https://phantom.com/download', '_blank', 'noreferrer');
-    select(real.adapter.name);
-    setTimeout(() => { connect().catch(() => setError('That wallet did not connect. Set it to devnet and try again.')); }, 0);
-  };
-
   return (
     <section className="tg-card tg-hero" aria-labelledby="hero-title">
       <div className="tg-hero-main">
@@ -79,32 +25,101 @@ export function Hero({ markets, now }: { markets: Market[]; now: number }) {
         {n > 0 && <p className="tg-hero-live"><span className="tg-live-dot" aria-hidden="true" /> {n} markets settled · every result passes 21 public checks</p>}
       </div>
       <div className="tg-hero-act">
-        {step === 'idle' && (
-          <>
-            <button type="button" className="tg-btn tg-btn-hero" onClick={start}>Try a 5-minute tug, no wallet</button>
-            <p className="tg-small tg-muted">A funded test wallet in this browser, devnet money. Or <button type="button" className="tg-linkbtn" onClick={connectReal}>connect Phantom/Solflare</button>.</p>
-          </>
-        )}
-        {(step === 'wallet' || step === 'funding') && <p className="tg-well tg-small" role="status">{step === 'wallet' ? 'Making your test wallet…' : 'Sending test USDC and SOL to your test wallet…'}</p>}
-        {(step === 'pick' || step === 'starting') && (
-          <div className="tg-picker">
-            {note && <p className="tg-small">{note}</p>}
-            <b className="tg-caps">Pick a match-up</b>
-            <div className="tg-picker-grid">
-              {DUELS.map((d, i) => (
-                <button key={i} type="button" className="tg-btn tg-btn-2 tg-btn-sm" disabled={step === 'starting'} onClick={() => void pick(i)}>{d.a.label} <span className="tg-faint">vs</span> {d.b.label}</button>
-              ))}
-            </div>
-            {step === 'starting' && <p className="tg-small" role="status">Creating your market on Solana…</p>}
-            <p className="tg-small tg-muted">2 minutes to bet, then a 5-minute race. Real markets run 6 hours.</p>
-          </div>
-        )}
-        {error && <p className="tg-error tg-small" role="alert">{error}</p>}
-        {entering.length > 0 && step !== 'idle' && (
-          <p className="tg-small">Taking bets now: {entering.map(m => <Link key={m.id} className="tg-link" href={`/m/${m.id}`}>{m.a.label} vs {m.b.label} ({clock(m.lockTs - now).slice(3)})</Link>).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ' · ', x] : [x]), [])}</p>
-        )}
+        <Link className="tg-btn tg-btn-hero" href="/try?start=1">Try a 5-minute tug, no wallet</Link>
+        <p className="tg-small tg-muted">A funded test wallet in this browser, devnet money. Or use Phantom or Solflare from the top bar.</p>
       </div>
     </section>
+  );
+}
+
+const post = async (url: string, body: object) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+  return { ok: r.ok, j: await r.json().catch(() => ({})) };
+};
+
+/** /try: get a funded test wallet, pick a match-up, go. */
+export function TryFlow({ markets, now, limit }: { markets: Market[]; now: number; limit: number }) {
+  const { select, wallet, publicKey, connect } = useWallet();
+  const router = useRouter();
+  const [step, setStep] = useState<Step>('idle'), [error, setError] = useState<string>(), [note, setNote] = useState<string>(), [busy, setBusy] = useState<number>();
+  const usingTest = wallet?.adapter.name === TestWalletName;
+  const quick = markets.filter(isQuick), entering = quick.filter(m => m.state === 0 && now < m.lockTs - 20).sort((a, b) => a.lockTs - b.lockTs);
+  const left = Math.max(0, limit - quick.filter(m => m.lockTs > now - 86_400).length);
+
+  const start = () => { setError(undefined); setNote(undefined); if (!usingTest) select(TestWalletName); setStep('wallet'); };
+  // Arriving from the home button starts straight away.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('start') === '1' && step === 'idle') start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (step !== 'wallet' || !usingTest) return;
+    if (!publicKey) { const t = setTimeout(() => connect().catch(() => { setError('The test wallet could not start in this browser. Try another browser, or use Phantom.'); setStep('idle'); }), 50); return () => clearTimeout(t); }
+    setStep('funding');
+    void (async () => {
+      try {
+        const { ok, j } = await post('/api/faucet', { address: publicKey.toBase58() });
+        if (!ok) throw new Error(j.error ?? 'Test money could not be sent.');
+        setNote(j.already ? 'Your test wallet already has test money.' : `Your test wallet got ${(Number(j.usdc) / 1e6).toFixed(2)} test USDC and a little SOL for fees.`);
+        window.dispatchEvent(new Event('tg-funds'));
+        setStep('pick');
+      } catch (e) { setError(e instanceof Error && e.name !== 'TimeoutError' ? e.message : 'The faucet took too long. Try again.'); setStep('idle'); }
+    })();
+  }, [step, usingTest, publicKey, connect]);
+
+  const pick = async (duel: number) => {
+    setBusy(duel); setError(undefined);
+    try {
+      const { ok, j } = await post('/api/quick-tug', { duel });
+      if (ok) return router.push(`/m/${j.id}`);
+      setError(j.error ?? 'The quick tug could not be started. Nothing was charged.');
+    } catch { setError('Starting took too long. Nothing was charged. Try again.'); }
+    setBusy(undefined);
+  };
+
+  const steps = [['Get test money', 'A wallet is made in this browser and funded with devnet USDC and SOL.'], ['Pick and bet', 'Choose a match-up and back a side. Betting is open for 2 minutes.'], ['Claim and check', 'After a 5-minute race, claim if you won, then Verify and Try to tamper.']];
+  const at = step === 'pick' ? 1 : step === 'idle' ? 0 : 0;
+  return (
+    <>
+      <section className="tg-card tg-try" aria-labelledby="try-title">
+        <div className="tg-try-head">
+          <div>
+            <h1 id="try-title" className="tg-hero-title">Try Tug in about 10 minutes</h1>
+            <p className="tg-hero-sub">A real market on Solana devnet, with real CoinGecko prices proven on-chain. Only the money is test money.</p>
+          </div>
+          <span className="tg-chip tg-chip-clock">{left} of {limit} left today</span>
+        </div>
+        <ol className="tg-try-steps">
+          {steps.map(([t, d], i) => <li key={t} className={i < at ? 'done' : i === at ? 'now' : ''}><b><span>{i + 1}</span>{t}</b><p>{d}</p></li>)}
+        </ol>
+        {step === 'idle' && <button type="button" className="tg-btn tg-btn-hero" onClick={start}>Get a test wallet and start</button>}
+        {(step === 'wallet' || step === 'funding') && <p className="tg-well tg-small" role="status">{step === 'wallet' ? 'Making your test wallet…' : 'Sending test USDC and SOL to your test wallet…'}</p>}
+        {note && <p className="tg-small">✓ {note}</p>}
+        {error && <p className="tg-error" role="alert">{error}</p>}
+      </section>
+
+      {step === 'pick' && entering.length > 0 && (
+        <section className="tg-card tg-try-join" aria-label="Taking bets now">
+          <b className="tg-caps">Taking bets now</b>
+          {entering.map(m => <Link key={m.id} className="tg-btn tg-btn-2 tg-btn-sm" href={`/m/${m.id}`}>Join {m.a.label} vs {m.b.label} · {clock(m.lockTs - now).slice(3)} left</Link>)}
+        </section>
+      )}
+
+      {step === 'pick' && (
+        <section className="tg-card tg-try-pick" aria-labelledby="pick-title">
+          <h2 id="pick-title" className="tg-card-title">Pick a match-up</h2>
+          <div className="tg-duels">
+            {DUELS.map((d, i) => (
+              <div key={i} className="tg-duel">
+                <span className="tg-duel-side"><span className="tg-badge tg-badge-a" aria-hidden="true">A</span>{d.a.label}</span>
+                <span className="tg-duel-vs">vs</span>
+                <span className="tg-duel-side"><span className="tg-badge tg-badge-b" aria-hidden="true">B</span>{d.b.label}</span>
+                <button type="button" className="tg-btn tg-btn-sm" disabled={busy !== undefined || left === 0} onClick={() => void pick(i)}>{busy === i ? 'Starting…' : 'Start'}</button>
+              </div>
+            ))}
+          </div>
+          <p className="tg-small tg-muted">Each side is 10 coins from a CoinGecko category, weighted by market cap. Real markets run 6 hours. Data by CoinGecko API.</p>
+        </section>
+      )}
+    </>
   );
 }
 

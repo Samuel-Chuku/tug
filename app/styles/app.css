@@ -549,3 +549,30 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 .tg-peek-pop { position: absolute; z-index: 20; top: calc(100% - 4px); left: 0; width: 320px; padding: var(--tg-s-3); display: grid; gap: var(--tg-s-2); }
 .tg-peek-b .tg-peek-pop { left: auto; right: 0; }
 @media (max-width: 479px) { .tg-peek-pop { width: min(300px, 86vw); } }
+
+/* /try: the judge page */
+.tg-try { padding: var(--tg-s-5) var(--tg-s-6); display: grid; gap: var(--tg-s-4); }
+@media (max-width: 767px) { .tg-try { padding: var(--tg-s-4); } }
+.tg-try-head { display: flex; gap: var(--tg-s-3); justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.tg-try-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tg-s-3); }
+@media (min-width: 768px) { .tg-try-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tg-try-steps li { background: var(--tg-card-sunk); border-radius: var(--tg-r-inner); padding: var(--tg-s-3) var(--tg-s-4); border: var(--tg-border-hair) solid transparent; }
+.tg-try-steps li.now { border-color: var(--tg-ink); }
+.tg-try-steps li.done { opacity: 0.6; }
+.tg-try-steps b { display: flex; align-items: center; gap: var(--tg-s-2); font-size: var(--tg-text-14); }
+.tg-try-steps b span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--tg-band); color: var(--tg-band-ink); font-size: var(--tg-text-12); flex: none; }
+.tg-try-steps p { margin: 6px 0 0; font-size: var(--tg-text-14); color: var(--tg-ink-2); }
+.tg-try .tg-btn-hero { justify-self: start; width: auto; min-width: 320px; }
+@media (max-width: 479px) { .tg-try .tg-btn-hero { width: 100%; min-width: 0; } }
+.tg-try-join { padding: var(--tg-s-4) var(--tg-s-6); display: flex; gap: var(--tg-s-3); align-items: center; flex-wrap: wrap; }
+.tg-try-pick { padding: var(--tg-s-5) var(--tg-s-6); display: grid; gap: var(--tg-s-4); }
+@media (max-width: 767px) { .tg-try-pick, .tg-try-join { padding: var(--tg-s-4); } }
+.tg-duels { display: grid; gap: var(--tg-s-3); }
+@media (min-width: 900px) { .tg-duels { grid-template-columns: 1fr 1fr; } }
+.tg-duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: var(--tg-s-3); padding: var(--tg-s-3) var(--tg-s-4); border-radius: var(--tg-r-inner); background: var(--tg-card-sunk); }
+.tg-duel-side { display: flex; align-items: center; gap: var(--tg-s-2); font-weight: 600; font-size: var(--tg-text-14); min-width: 0; }
+.tg-duel-side:nth-of-type(3) { justify-content: flex-end; text-align: right; flex-direction: row-reverse; }
+.tg-duel-vs { font-size: var(--tg-text-12); color: var(--tg-ink-3); text-transform: uppercase; letter-spacing: var(--tg-track-caps); }
+@media (max-width: 479px) { .tg-duel { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .tg-duel .tg-btn { grid-column: 1 / -1; } }
+.tg-nowrap { flex-wrap: nowrap; }
+@media (max-width: 767px) { .tg-try-table th:nth-child(2), .tg-try-table td:nth-child(2) { display: none; } }

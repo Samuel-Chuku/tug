@@ -12,6 +12,7 @@ export function TopBar() {
       <nav className="tg-nav" aria-label="Main">
         <Link href="/" aria-current={here('/')}>Today</Link>
         <Link href="/try" aria-current={here('/try')}>Quick tug</Link>
+        <Link href="/bets" aria-current={here('/bets')}>Your bets</Link>
         <Link href="/markets" aria-current={here('/markets')}>Past markets</Link>
         <Link href="/proofs" aria-current={here('/proofs')}>Proofs</Link>
         <Link href="/how-it-works" aria-current={here('/how-it-works')}>How it works</Link>

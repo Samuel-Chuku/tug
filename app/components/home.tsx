@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { arrange, collectable, result, usdc } from '../lib/market.ts';
+import { arrange, betStatus, collectable, result, usdc } from '../lib/market.ts';
 import type { Prices } from '../lib/server.ts';
 import { isQuick, type Config, type Market, type Position } from '../lib/tug.ts';
-import { Hero, QuickStatus } from './try.tsx';
+import { Hero, QuickStatus, TryFlow } from './try.tsx';
 import { TamperCard } from './tamper.tsx';
 import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
@@ -16,7 +16,7 @@ import { StatTiles } from './stats.tsx';
 import { RaceCard } from './race.tsx';
 import type { Race } from '../lib/race.ts';
 import { RopeCard, type Proofs } from './rope.tsx';
-import { Card } from './ui.tsx';
+import { Badge, Card } from './ui.tsx';
 import { VerifyCard } from './verify.tsx';
 
 export type Initial = { markets: Market[]; config: Config; now: number };
@@ -84,6 +84,9 @@ export function MarketPage({ id, initial, market }: { id: string; initial?: Init
         </Card>
       )}
       {isQuick(m) && <QuickStatus m={m} now={now} />}
+      {p && !due && BigInt(p.amount) > 0n && !(m.state === 0 && now < m.lockTs) && (
+        <Card icon="bet" title={`Your bet: ${usdc(p.amount)} USDC on ${p.side === 0 ? m.a.label : m.b.label}`} sub={betStatus(m, p, now, config)}><Link className="tg-link tg-small" href="/bets">All your bets →</Link></Card>
+      )}
       <RopeCard m={m} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
       <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
@@ -120,24 +123,32 @@ export function MarketsPage() {
   );
 }
 
-/** /try: the judge entry point, and every recent quick tug with how it ended. */
-export function QuickPage({ initial }: { initial?: Initial }) {
+/** /try: the judge entry point, then the last few quick tugs and how each ended. */
+export function QuickPage({ initial, limit }: { initial?: Initial; limit: number }) {
   const tug = useTug(initial, 5_000), now = useNow(initial?.now);
-  const markets = tug.data?.markets ?? [], quick = markets.filter(isQuick).sort((a, b) => b.lockTs - a.lockTs);
+  const markets = tug.data?.markets ?? [], recent = markets.filter(isQuick).sort((a, b) => b.lockTs - a.lockTs).slice(0, 6);
+  const outcome = (m: Market) => {
+    if (now < m.lockTs) return <span className="tg-small">Taking bets</span>;
+    if (m.state === 0) return <span className="tg-small">{now < m.endTs ? 'Racing' : 'Settling'}</span>;
+    if (m.winner === 0 || m.winner === 1) return <span className="tg-row tg-nowrap"><Badge side={m.winner} /><span className="tg-small">{m.winner === 0 ? m.a.label : m.b.label} won</span></span>;
+    return <span className="tg-small tg-muted">Refunded</span>;
+  };
   return (
     <>
-      <Hero markets={markets} now={now} />
-      <Card icon="list" title="Recent quick tugs" sub="5-minute demo markets on devnet. Each one is settled by proven CoinGecko prices and can be verified.">
-        {!quick.length ? <div className="tg-well tg-empty"><b>No quick tugs yet</b><p>Start the first one above.</p></div> : (
-          <ul className="tg-quick-list">
-            {quick.map(m => (
-              <li key={m.id}>
-                <Link className="tg-link" href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>
-                <span className="tg-mono tg-small tg-muted">#{m.id}</span>
-                <span className="tg-small">{now < m.lockTs ? 'Taking bets' : m.state === 0 ? (now < m.endTs ? 'Racing' : 'Settling') : result(m, now, tug.data!.config.toleranceS)}</span>
-              </li>
-            ))}
-          </ul>
+      <TryFlow markets={markets} now={now} limit={limit} />
+      <Card icon="list" title="Recent quick tugs" sub="Each one settled by proven CoinGecko prices. Open any of them to run Verify yourself.">
+        {!recent.length ? <div className="tg-well tg-empty"><b>No quick tugs yet</b><p>Start the first one above.</p></div> : (
+          <table className="tg-table tg-try-table">
+            <thead><tr><th>Match-up</th><th>Bets closed</th><th>Result</th><th><span className="tg-sr">Open</span></th></tr></thead>
+            <tbody>{recent.map(m => (
+              <tr key={m.id}>
+                <td>{m.a.label} <span className="tg-faint">vs</span> {m.b.label}</td>
+                <td className="tg-mono tg-small">{new Date(m.lockTs * 1000).toISOString().slice(11, 16)} UTC</td>
+                <td>{outcome(m)}</td>
+                <td><Link className="tg-link tg-small" href={`/m/${m.id}`}>{m.state === 0 ? 'Watch →' : 'View and verify →'}</Link></td>
+              </tr>
+            ))}</tbody>
+          </table>
         )}
       </Card>
     </>

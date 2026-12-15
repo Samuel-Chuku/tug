@@ -140,6 +140,16 @@ test('each market gets the right step at the right time', () => {
   ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${Object.entries(o).join(" ")} at lock+${now - LOCK}`);
 });
 
+test('a quick market snapshots from 50 s to 195 s after each boundary and voids after 900 s', () => {
+  const Q = 300, E = LOCK + Q, base = { endTs: E }, opened = { ...base, openTs: LOCK + 60 }, both = { ...opened, closeTs: E + 60 };
+  const step = (o: Partial<tug.Market>, now: number) => { const s = nextStep(market(o), now, CFG); return s.do === 'snapshot' ? (s.kind ? 'close' : 'open') : s.do; };
+  for (const [o, now, want] of [
+    [base, LOCK + 49, 'wait'], [base, LOCK + 50, 'open'], [base, LOCK + 195, 'open'], [base, LOCK + 196, 'wait'], [base, LOCK + 905, 'wait'], [base, LOCK + 906, 'void'],
+    [opened, E + 49, 'wait'], [opened, E + 50, 'close'], [opened, E + 196, 'wait'], [opened, E + 906, 'void'],
+    [both, E + 245, 'wait'], [both, E + 246, 'settle'],
+  ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${Object.entries(o).join(" ")} at lock+${now - LOCK}`);
+});
+
 function rig(over: Partial<SnapDeps> = {}) {
   const n = { fetched: 0, submitted: 0, saved: 0 }, alerts: string[] = [], clock = { t: LOCK + 130 };
   let used = 0;
@@ -265,6 +275,23 @@ test('a half-placed starter bet is completed on the next try', async () => {
   await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);
   await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0']);  // waits a minute
   r2.clock.t += 61; await r2.s.seed(market({ id: 10n })); assert.deepEqual(r.bets, ['W1:0', 'W2:1']);
+});
+
+test('extra team wallets bet once each, spread across a quick tug entry window, at varied sizes on both sides', async () => {
+  const amounts: string[] = [], lock = LOCK, extras = ['X1', 'X2', 'X3', 'X4'].map(address => ({ address })) as any;
+  const r = seedRig({ extras, quickAmount: 2_000_000n });
+  const bet = r.s; const q = market({ id: 30n, lockTs: lock, endTs: lock + 300 });
+  r.clock.t = lock - 120;
+  const orig = r.bets.length;
+  for (let t = lock - 120; t <= lock; t += 5) { r.clock.t = t; await bet.seed(q); amounts.push(`${t - lock}:${r.bets.length - orig}`); }
+  const placed = r.bets.filter(b => b.startsWith('X'));
+  assert.equal(r.bets.slice(0, 2).join(), 'W1:0,W2:1'); // the pair goes first, one per side
+  assert.equal(placed.length, 4); assert.deepEqual(new Set(placed.map(b => b.split(':')[0])), new Set(['X1', 'X2', 'X3', 'X4']));
+  assert.ok(placed.some(b => b.endsWith(':0')) && placed.some(b => b.endsWith(':1')));
+  const firstExtra = amounts.find(x => Number(x.split(':')[1]) > 2)!, lastBet = amounts.find(x => Number(x.split(':')[1]) === 6)!;
+  assert.ok(Number(firstExtra.split(':')[0]) <= -60, `first extra at ${firstExtra}`); assert.ok(Number(lastBet.split(':')[0]) >= -45 && Number(lastBet.split(':')[0]) <= -15, `last at ${lastBet}`);
+  const sizes = [...r.held.entries()].filter(([k]) => k.includes('-X')).map(([, p]) => p.amount);
+  assert.ok(new Set(sizes).size >= 3, `sizes ${sizes}`); assert.ok(sizes.every(x => x >= 1_000_000n));
 });
 
 test('winnings and refunds are collected once, and losing bets are left alone', async () => {

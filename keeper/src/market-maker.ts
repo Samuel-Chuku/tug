@@ -1,5 +1,5 @@
 /** Creates each market 6 hours before it locks (design doc §6.1). */
-import { DENYLIST, DUELS } from './duels.ts';
+import { DENYLIST, DUELS, type Duel } from './duels.ts';
 import { pickBaskets, weights } from './lib/basket.ts';
 import { categoryCoins, unpriced, type Coin } from './lib/coingecko.ts';
 import { log } from './lib/log.ts';
@@ -22,19 +22,30 @@ export function slotToCreate(now: number, lockHours: number[]): number | undefin
   return undefined;
 }
 
-export async function buildDuel(seed: number): Promise<{ a: Side; b: Side }> {
+/** Baskets for exactly this duel, or undefined if either side can't fill 10 coins. */
+export async function buildPair(duel: Duel, denied: Set<string>): Promise<{ a: Side; b: Side } | undefined> {
+  const a = await categoryCoins(duel.a.category), b = await categoryCoins(duel.b.category);
+  let picked = pickBaskets(a, b, denied);
+  const bad = picked ? new Set(await unpriced([...picked.a, ...picked.b].map(c => c.id))) : new Set<string>();
+  if (bad.size) picked = pickBaskets(a.filter(c => !bad.has(c.id)), b.filter(c => !bad.has(c.id)), denied);
+  if (!picked) return undefined;
+  const side = (label: string, coins: Coin[]): Side => ({ label, ids: coins.map(c => c.id), weights: weights(coins.map(c => c.market_cap!)) });
+  return { a: side(duel.a.label, picked.a), b: side(duel.b.label, picked.b) };
+}
+
+/** Every coin in a denylisted category. */
+export async function deniedCoins(): Promise<Set<string>> {
   const denied = new Set<string>();
   for (const c of DENYLIST) for (const coin of await categoryCoins(c, 250, false)) denied.add(coin.id);
+  return denied;
+}
+
+export async function buildDuel(seed: number): Promise<{ a: Side; b: Side }> {
+  const denied = await deniedCoins();
   for (let n = 0; n < DUELS.length; n++) {
-    const duel = DUELS[(seed + n) % DUELS.length];
-    let a = await categoryCoins(duel.a.category), b = await categoryCoins(duel.b.category);
-    let picked = pickBaskets(a, b, denied);
-    // A listed coin can still have no price. Drop those and pick again, once.
-    const bad = picked ? new Set(await unpriced([...picked.a, ...picked.b].map(c => c.id))) : new Set<string>();
-    if (bad.size) picked = pickBaskets(a.filter(c => !bad.has(c.id)), b.filter(c => !bad.has(c.id)), denied);
-    if (!picked) { log('duel_skipped', { duel: `${duel.a.label} vs ${duel.b.label}` }); continue; }
-    const side = (label: string, coins: Coin[]): Side => ({ label, ids: coins.map(c => c.id), weights: weights(coins.map(c => c.market_cap!)) });
-    return { a: side(duel.a.label, picked.a), b: side(duel.b.label, picked.b) };
+    const duel = DUELS[(seed + n) % DUELS.length], built = await buildPair(duel, denied);
+    if (built) return built;
+    log('duel_skipped', { duel: `${duel.a.label} vs ${duel.b.label}` });
   }
   throw new Error('no duel has two full baskets');
 }

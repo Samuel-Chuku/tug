@@ -17,6 +17,10 @@ export const env = {
     if (!a || !b || a === b) throw new Error('SEED_KEYPAIR_PATH and SEED_KEYPAIR_PATH_2 must both be set, and differ');
     return [a, b];
   },
+  /** Up to four more team wallets (SEED_KEYPAIR_PATH_3 to _6) for varied starter bets. */
+  extraSeedKeypairs: (): string[] => [3, 4, 5, 6].map(n => process.env[`SEED_KEYPAIR_PATH_${n}`]?.replace(/^~/, process.env.HOME ?? '~') || '').filter(Boolean),
+  /** The judge faucet's public address, watched for low funds. Optional. */
+  faucetAddress: () => process.env.FAUCET_ADDRESS || undefined,
   discord: () => process.env.DISCORD_WEBHOOK_URL || undefined,
   /** UTC hours at which markets lock. `0,6,12,18` until submission, `12` from 16 Dec, empty for none. */
   lockHours: () => parseLockHours(process.env.MARKET_LOCK_HOURS_UTC ?? '0,6,12,18'),

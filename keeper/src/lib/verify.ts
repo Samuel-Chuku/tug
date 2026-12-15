@@ -4,7 +4,7 @@
  */
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
-import { priceParameters, STATE, type Claim, type Market } from './tug.ts';
+import { priceParameters, STATE, tolFor, windowText, type Claim, type Market } from './tug.ts';
 
 export type Snapshot = { claim: Claim; submittedAt: number; tx: string };
 export type Check = { ok: boolean; name: string; detail?: string };
@@ -74,9 +74,9 @@ export function verifyMarket(x: Input): Report {
     });
     check(c.parameters === priceParameters(ids), `${label}: the request was CoinGecko's price API, for exactly these 20 coins`);
     check(c.provider === 'http' && toHex(keccak(c.parameters)) === '0x' + m.paramsHash, `${label}: that request was fixed when the market was created`);
-    const inside = (t: number) => t >= boundary && t <= boundary + x.toleranceS;
-    check(inside(c.timestampS), `${label}: prices proven within 15 minutes of the deadline`, `${c.timestampS - boundary} s after`);
-    check(inside(s.submittedAt), `${label}: proof reached Solana within 15 minutes of the deadline`, `${s.submittedAt - boundary} s after`);
+    const win = tolFor(x.market, x.toleranceS), inside = (t: number) => t >= boundary && t <= boundary + win;
+    check(inside(c.timestampS), `${label}: prices proven within ${windowText(win)} of the deadline`, `${c.timestampS - boundary} s after`);
+    check(inside(s.submittedAt), `${label}: proof reached Solana within ${windowText(win)} of the deadline`, `${s.submittedAt - boundary} s after`);
     attempt(`${label}: all 20 prices present`, () => {
       const p = pricesIn(c);
       if (check(p.size === 20 && ids.every(id => p.has(id) && parseE18(p.get(id)!) > 0n), `${label}: all 20 prices present`)) read[which] = p;

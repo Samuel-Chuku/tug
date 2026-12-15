@@ -2,12 +2,15 @@
 import { errorText, log } from './lib/log.ts';
 import type { Budget } from './lib/budget.ts';
 import type { Proof } from './lib/proof.ts';
-import { CLOSE, OPEN, STATE, type Kind, type Market } from './lib/tug.ts';
+import { CLOSE, graceFor, isQuick, OPEN, STATE, tolFor, type Kind, type Market } from './lib/tug.ts';
 
 /** Reclaim's clock runs at least 34 s slow. Earlier than this, a proof could be stamped before the boundary. */
 export const START_DELAY = 120;
 /** Don't start a proof with less time than this left to land it. */
 const STOP_BEFORE_END = 60;
+/** Quick markets (design doc §4.5): Reclaim's clock lags ~34 s, so 50 s is the earliest safe start. */
+export const QUICK_START_DELAY = 50;
+const QUICK_STOP_BEFORE_END = 45;
 const MAX_TRIES = 3, RETRY_AFTER = 60;
 
 export type Config = { toleranceS: number; voidGraceS: number; attestors: string[]; treasury: string };
@@ -18,11 +21,13 @@ export function nextStep(m: Market, now: number, c: Pick<Config, 'toleranceS' | 
   if (m.state !== STATE.open) return { do: 'wait' };
   // With an empty side it can only refund, so don't spend quota proving its prices.
   const oneSided = now >= m.lockTs && (m.poolA === 0n || m.poolB === 0n);
-  if (m.openTs && m.closeTs) return now > m.endTs + c.toleranceS + 5 ? { do: 'settle' } : { do: 'wait' };
-  const inWindow = (t: number) => now >= t + START_DELAY && now <= t + c.toleranceS - STOP_BEFORE_END;
+  const tol = tolFor(m, c.toleranceS), quick = isQuick(m);
+  if (m.openTs && m.closeTs) return now > m.endTs + tol + 5 ? { do: 'settle' } : { do: 'wait' };
+  // Quick markets have a 240 s window, so they start sooner and may finish later.
+  const inWindow = (t: number) => now >= t + (quick ? QUICK_START_DELAY : START_DELAY) && now <= t + tol - (quick ? QUICK_STOP_BEFORE_END : STOP_BEFORE_END);
   if (!m.openTs && !oneSided && inWindow(m.lockTs)) return { do: 'snapshot', kind: OPEN };
   if (m.openTs && !m.closeTs && !oneSided && inWindow(m.endTs)) return { do: 'snapshot', kind: CLOSE };
-  const grace = c.voidGraceS + 5;
+  const grace = graceFor(m, c.voidGraceS) + 5;
   if ((!m.openTs && now > m.lockTs + grace) || (!m.closeTs && now > m.endTs + grace)) return { do: 'void' };
   return { do: 'wait' };
 }
@@ -53,7 +58,7 @@ export function makeSnapshotter(d: SnapDeps) {
 
   async function snapshot(m: Market, kind: Kind, c: Config): Promise<void> {
     const name = kind === OPEN ? 'open' : 'close', key = `${m.id}-${name}`;
-    const start = kind === OPEN ? m.lockTs : m.endTs, window = { from: start, to: start + c.toleranceS }, ids = [...m.a.ids, ...m.b.ids];
+    const start = kind === OPEN ? m.lockTs : m.endTs, window = { from: start, to: start + tolFor(m, c.toleranceS) }, ids = [...m.a.ids, ...m.b.ids];
     let proof = d.loadProof(m, kind);
     if (proof) await d.checkProof(proof, ids, window).catch(() => { proof = undefined; });
 

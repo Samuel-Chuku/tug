@@ -109,6 +109,17 @@ export const createAtaIx = async (payer: KeyPairSigner, owner: Address): Promise
   accounts: [sign(payer), acc(await ataPda(owner), W), acc(owner, R), acc(USDC, R), acc(SYSTEM, R), acc(TOKEN, R)],
 });
 
+/** Moves devnet USDC between two owners' USDC accounts (SPL Token `Transfer`). */
+export const transferUsdcIx = async (from: KeyPairSigner, to: Address, amount: bigint): Promise<Instruction> => ({
+  programAddress: TOKEN, data: Buffer.concat([Buffer.from([3]), u64(amount)]),
+  accounts: [acc(await ataPda(from.address), W), acc(await ataPda(to), W), sign(from, RS)],
+});
+/** Moves lamports (System `Transfer`). */
+export const transferSolIx = (from: KeyPairSigner, to: Address, lamports: bigint): Instruction => ({
+  programAddress: SYSTEM, data: Buffer.concat([u32(2), u64(lamports)]),
+  accounts: [sign(from), acc(to, W)],
+});
+
 export type Params = { feeBps: number; reward: number; tolerance: number; grace: number; min: number; max: number; short: boolean };
 const paramBytes = (p: Params) => Buffer.concat([u16(p.feeBps), u64(p.reward), u32(p.tolerance), u32(p.grace), u64(p.min), u64(p.max), Buffer.from([p.short ? 1 : 0])]);
 export const setParamsIx = async (admin: KeyPairSigner, p: Params): Promise<Instruction> => ix('set_params', [sign(admin, RS), acc(await configPda(), W)], paramBytes(p));
@@ -154,3 +165,11 @@ export function due(m: Pick<Market, 'state' | 'winner'>, p: Position | undefined
   if (m.state === STATE.voided) return 'refund';
   return m.state === STATE.settled && m.winner === p.side ? 'claim' : undefined;
 }
+
+/** Quick tugs (design doc §4.5): 5-minute markets whose proof window is capped at 240 s and stale grace at 900 s. */
+export const QUICK_S = 300;
+export const isQuick = (m: { lockTs: number; endTs: number }): boolean => m.endTs - m.lockTs === QUICK_S;
+export const tolFor = (m: { lockTs: number; endTs: number }, toleranceS: number): number => (isQuick(m) ? Math.min(toleranceS, 240) : toleranceS);
+export const graceFor = (m: { lockTs: number; endTs: number }, graceS: number): number => (isQuick(m) ? Math.min(graceS, 900) : graceS);
+/** "15 minutes" or "4 minutes", for check labels. */
+export const windowText = (s: number): string => `${Math.round(s / 60)} minutes`;

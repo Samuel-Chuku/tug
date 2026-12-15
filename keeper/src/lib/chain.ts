@@ -130,3 +130,6 @@ export async function marketsIn(wanted: number): Promise<Market[]> {
   });
   return rows.map((r: any) => decodeMarket(r.pubkey, Buffer.from(r.account.data[0], 'base64')));
 }
+
+/** Re-exported so the app's server routes use the keeper's copy of @solana/kit. */
+export { createKeyPairSignerFromBytes, isAddress, type Address, type KeyPairSigner } from '@solana/kit';

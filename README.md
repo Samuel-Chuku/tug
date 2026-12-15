@@ -18,7 +18,7 @@ Tug runs head-to-head markets between crypto narratives, such as *Real World Ass
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
 
-**Measured, not claimed:** 19 of 19 finished markets pass every verify check, every price proof landed inside its window, and a proof costs 96,000 to 146,000 compute units. Criteria, failure cases, results and limitations are in [EVALUATION.md](EVALUATION.md), and `npm run stats` reproduces the numbers from devnet.
+**Measured, not claimed:** 20 of 20 finished markets pass every verify check, every price proof landed inside its window, and a proof costs 96,000 to 146,000 compute units. Criteria, failure cases, results and limitations are in [EVALUATION.md](EVALUATION.md), and `npm run stats` reproduces the numbers from devnet.
 
 **Live app:** [tug-nine.vercel.app](https://tug-nine.vercel.app) (devnet, test USDC). Quick tugs (5 minutes) are a demo mode for judges; real markets run 6 hours.
 

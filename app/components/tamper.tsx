@@ -14,7 +14,8 @@ export function TamperCard({ m }: { m: Market }) {
   const [busy, setBusy] = useState(false), [r, setR] = useState<Result>(), [error, setError] = useState<string>();
   const run = async () => {
     setBusy(true); setError(undefined);
-    try { setR(await (await import('../lib/verify.ts')).tamperInBrowser(connection, m.id)); }
+    const go = async () => (await import('../lib/verify.ts')).tamperInBrowser(connection, m.id);
+    try { setR(await go().catch(async () => { await new Promise(r => setTimeout(r, 3_000)); return go(); })); }
     catch (e) { setError(e instanceof Error ? e.message : 'Solana devnet did not answer. Try again.'); }
     setBusy(false);
   };

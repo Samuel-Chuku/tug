@@ -140,12 +140,12 @@ test('each market gets the right step at the right time', () => {
   ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${Object.entries(o).join(" ")} at lock+${now - LOCK}`);
 });
 
-test('a quick market snapshots from 50 s to 195 s after each boundary and voids after 900 s', () => {
+test('a quick market snapshots from 80 s to 195 s after each boundary and voids after 900 s', () => {
   const Q = 300, E = LOCK + Q, base = { endTs: E }, opened = { ...base, openTs: LOCK + 60 }, both = { ...opened, closeTs: E + 60 };
   const step = (o: Partial<tug.Market>, now: number) => { const s = nextStep(market(o), now, CFG); return s.do === 'snapshot' ? (s.kind ? 'close' : 'open') : s.do; };
   for (const [o, now, want] of [
-    [base, LOCK + 49, 'wait'], [base, LOCK + 50, 'open'], [base, LOCK + 195, 'open'], [base, LOCK + 196, 'wait'], [base, LOCK + 905, 'wait'], [base, LOCK + 906, 'void'],
-    [opened, E + 49, 'wait'], [opened, E + 50, 'close'], [opened, E + 196, 'wait'], [opened, E + 906, 'void'],
+    [base, LOCK + 79, 'wait'], [base, LOCK + 80, 'open'], [base, LOCK + 195, 'open'], [base, LOCK + 196, 'wait'], [base, LOCK + 905, 'wait'], [base, LOCK + 906, 'void'],
+    [opened, E + 79, 'wait'], [opened, E + 80, 'close'], [opened, E + 196, 'wait'], [opened, E + 906, 'void'],
     [both, E + 245, 'wait'], [both, E + 246, 'settle'],
   ] as [Partial<tug.Market>, number, string][]) assert.equal(step(o, now), want, `${Object.entries(o).join(" ")} at lock+${now - LOCK}`);
 });
@@ -154,7 +154,7 @@ function rig(over: Partial<SnapDeps> = {}) {
   const n = { fetched: 0, submitted: 0, saved: 0 }, alerts: string[] = [], clock = { t: LOCK + 130 };
   let used = 0;
   const d: SnapDeps = {
-    now: () => clock.t, budget: { used: () => used, available: () => used < 85, spend: x => (used += x) },
+    now: () => clock.t, budget: { used: () => used, available: () => used < 95, spend: x => (used += x) },
     loadProof: () => undefined, saveProof: () => { n.saved++; }, fetchProof: async () => { n.fetched++; return {} as Proof; }, checkProof: async () => {},
     submit: async () => { n.submitted++; return 'tx'; }, settle: async () => 'tx', void: async () => 'tx', alert: async t => { alerts.push(t); }, ...over,
   };
@@ -169,10 +169,10 @@ test('an accepted snapshot is never fetched again', async () => {
   assert.deepEqual(r.n, { fetched: 1, submitted: 1, saved: 1 });
 });
 
-test('at 85 zkFetches the snapshotter refuses and alerts, once', async () => {
-  const r = rig(); r.spend(85);
+test('at 95 zkFetches the snapshotter refuses and alerts, once', async () => {
+  const r = rig(); r.spend(95);
   for (let i = 0; i < 5; i++) { await r.advance(market(), CFG); r.clock.t += 61; }
-  assert.equal(r.n.fetched, 0); assert.equal(r.alerts.length, 1); assert.match(r.alerts[0], /budget is used up \(85/);
+  assert.equal(r.n.fetched, 0); assert.equal(r.alerts.length, 1); assert.match(r.alerts[0], /budget is used up \(95/);
 });
 
 test('a failing fetch is retried a minute apart, three times at most', async () => {
@@ -325,7 +325,7 @@ test('a slow transaction is never resent while it can still land', async () => {
 test('the budget survives restarts and resets each month', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tug-')), 'b.json'); let month = '2026-12';
   const open = () => fileBudget(file, () => month);
-  open().spend(84); assert.ok(open().available()); open().spend(1); assert.equal(open().available(), false); assert.equal(open().used(), 85);
+  open().spend(94); assert.ok(open().available()); open().spend(1); assert.equal(open().available(), false); assert.equal(open().used(), 95);
   month = '2027-01'; assert.ok(open().available()); assert.equal(open().used(), 0);
 });
 

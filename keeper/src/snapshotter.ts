@@ -8,8 +8,8 @@ import { CLOSE, graceFor, isQuick, OPEN, STATE, tolFor, type Kind, type Market }
 export const START_DELAY = 120;
 /** Don't start a proof with less time than this left to land it. */
 const STOP_BEFORE_END = 60;
-/** Quick markets (design doc §4.5): Reclaim's clock lags ~34 s, so 50 s is the earliest safe start. */
-export const QUICK_START_DELAY = 50;
+/** Quick markets (design doc §4.5): Reclaim's clock lags up to ~65 s (seen 15 Dec), so 80 s avoids proofs stamped before the window. */
+export const QUICK_START_DELAY = 80;
 const QUICK_STOP_BEFORE_END = 45;
 const MAX_TRIES = 3, RETRY_AFTER = 60;
 

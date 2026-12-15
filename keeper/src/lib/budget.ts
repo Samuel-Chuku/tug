@@ -1,8 +1,8 @@
-/** Monthly zkFetch counter. The free plan allows 100; the keeper stops at 85. */
+/** Monthly zkFetch counter. The free plan allows 100; the keeper stops at 95 (quick tugs, design doc §4.5). */
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const CAP = 85, WARN = 70;
+export const CAP = 95, WARN = 80;
 export type Budget = { used(): number; spend(n: number): number; available(): boolean };
 
 export function fileBudget(file: string, month = () => new Date().toISOString().slice(0, 7)): Budget {

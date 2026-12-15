@@ -8,9 +8,15 @@ import { createKeyPairSignerFromBytes, getMarket, isAddress, openMarkets, send, 
 import { createAtaIx, createMarketIx, isQuick, QUICK_S, transferSolIx, transferUsdcIx, type Side } from '../../keeper/src/lib/tug.ts';
 import { buildPair, deniedCoins } from '../../keeper/src/market-maker.ts';
 import { DUELS } from '../../keeper/src/duels.ts';
+import { getMarkets } from './server.ts';
+
+/** Every quick tug the app knows of (the newest 20), in any state. */
+const allQuick = async () => (await getMarkets()).filter(m => isQuick(m));
 
 /** Entry window of a quick tug, and how much of it must be left to join one instead of starting another. */
 export const QUICK_ENTRY_S = 120, JOIN_MIN_LEFT_S = 45, MAX_QUICK_OPEN = 3;
+/** Each quick tug costs about 2 of the month's zkFetch proofs, so at most this many start in any 24 hours. */
+export const MAX_QUICK_PER_DAY = Math.max(0, Math.min(20, Number(process.env.QUICK_TUGS_PER_DAY ?? 5) || 5));
 const USDC = 1_000_000n, FAUCET_BIG = 10n * USDC, FAUCET_SMALL = 5n * USDC, BIG_WHILE_ABOVE = 200n * USDC;
 const SOL_GIFT = 10_000_000n, SOL_ENOUGH = 5_000_000n;
 
@@ -61,6 +67,12 @@ export async function quickTug(duel: number): Promise<{ id: string; created: boo
   const t = now(), entering = (await openMarkets()).filter(m => isQuick(m) && m.lockTs > t);
   const join = entering.find(m => quickDuel(m.id) === duel && m.lockTs - t >= JOIN_MIN_LEFT_S);
   if (join) return { id: String(join.id), created: false };
+  // Every quick tug, settled or not, from the chain itself: the limit holds across servers.
+  const today = (await allQuick()).filter(m => m.lockTs > t - 86_400).sort((a, b) => a.lockTs - b.lockTs);
+  if (today.length >= MAX_QUICK_PER_DAY) {
+    const next = new Date((today[0].lockTs + 86_400) * 1000).toISOString().slice(11, 16), open = entering.sort((a, b) => b.lockTs - a.lockTs)[0];
+    throw new OpsError(429, `Today's ${MAX_QUICK_PER_DAY} quick tugs have run, to save price-proof quota. ${open ? 'One is still taking bets: join it.' : `The next one can start at ${next} UTC.`} Every past result is on the Past markets page, and Verify works on all of them.`, open ? { join: String(open.id) } : {});
+  }
   if (entering.length >= MAX_QUICK_OPEN) {
     const soonest = entering.sort((a, b) => b.lockTs - a.lockTs)[0];
     throw new OpsError(429, `${MAX_QUICK_OPEN} quick tugs are already taking bets. Join one, or start yours in about ${Math.max(1, Math.ceil((soonest.lockTs - t) / 60))} minute(s).`, { join: String(soonest.id) });

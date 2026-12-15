@@ -1,7 +1,7 @@
 **Judges: you can try Tug end to end in about 12 minutes, with no wallet and no setup.**\
 **Try it:** [tug-nine.vercel.app](https://tug-nine.vercel.app) and press **Try a 5-minute tug, no wallet**.
 
-1. **Start a 5-minute tug with no wallet.** Your browser gets a test wallet with devnet test money. Pick a match-up and back a side within 2 minutes.
+1. **Start a 5-minute tug with no wallet.** Your browser gets a test wallet with devnet test money. Pick a match-up and back a side within 2 minutes. Up to 5 quick tugs start per day, because each one uses 2 price proofs from a monthly quota; if the day's are used, join one in progress or open any past market and run Verify there.
 2. **Claim.** The race runs 5 minutes, then the final prices are proven and the market settles. If your side won, press **Claim**.
 3. **Verify, then Try to tamper.** **Verify this result** reruns all 21 checks in your browser. **Try to tamper** changes one CoinGecko price by 1% in a copy of the proof, and the signature check fails.
 

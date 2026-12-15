@@ -80,7 +80,9 @@ export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
 
   const run = async () => {
     setBusy(true); setFailed(false); setResult(undefined); setCopied(false);
-    try { setResult(await (await import('../lib/verify.ts')).verifyInBrowser(connection, m.id)); setAt(new Date().toISOString().slice(11, 19) + ' UTC'); }
+    // The public devnet node rate-limits bursts, so one quiet retry before giving up.
+    const go = async () => (await import('../lib/verify.ts')).verifyInBrowser(connection, m.id);
+    try { setResult(await go().catch(async () => { await new Promise(r => setTimeout(r, 3_000)); return go(); })); setAt(new Date().toISOString().slice(11, 19) + ' UTC'); }
     catch (e) { console.error(e); setFailed(true); }
     setBusy(false);
   };

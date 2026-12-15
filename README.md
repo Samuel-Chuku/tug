@@ -1,5 +1,5 @@
 **Judges: you can try Tug end to end in about 12 minutes, with no wallet and no setup.**\
-**Try it:** [tug.hirving.dev](https://tug.hirving.dev) and press **Try a 5-minute tug, no wallet**.
+**Try it:** [tug.hirving.dev](https://tug.hirving.dev) and press **Try a 5-minute tug, no wallet**. **Watch:** [the 3-minute demo](https://youtu.be/c4dH-v4kGBw).
 
 1. **Start a 5-minute tug with no wallet.** Your browser gets a test wallet with devnet test money. Pick a match-up and back a side within 2 minutes. Up to 5 quick tugs start per day, because each one uses 2 price proofs from a monthly quota; if the day's are used, join one in progress or open any past market and run Verify there.
 2. **Claim.** The race runs 5 minutes, then the final prices are proven and the market settles. If your side won, press **Claim**.
@@ -22,7 +22,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financ
 
 **Live app:** [tug.hirving.dev](https://tug.hirving.dev) (devnet, test USDC; also at [tug-nine.vercel.app](https://tug-nine.vercel.app)). Quick tugs (5 minutes) are a demo mode for judges; real markets run 6 hours.
 
-<!-- Before submission: demo video link goes here. -->
+**Demo video (3 min):** [youtu.be/c4dH-v4kGBw](https://youtu.be/c4dH-v4kGBw)
 
 ![A settled market: the rope at the winner, the race chart, and Verify passing all 21 checks](assets/screenshots/market-verified-dark.webp)
 

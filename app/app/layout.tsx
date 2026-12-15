@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Archivo, IBM_Plex_Mono } from 'next/font/google';
 import { Providers } from '../components/providers.tsx';
 import { TopBar } from '../components/shell.tsx';
+import { ProjectLinks } from '../components/links.tsx';
 import '../styles/tokens.css';
 import '../styles/app.css';
 
@@ -34,6 +35,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <footer className="tg-footer">
             <span>Not available for real money. Unaudited devnet prototype.</span>
             <a className="tg-link" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
+            <ProjectLinks className="tg-footer-links" />
           </footer>
         </Providers>
       </body>

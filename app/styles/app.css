@@ -606,3 +606,11 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 .tg-claimed-a { background: var(--tg-side-a); color: var(--tg-side-a-ink); box-shadow: inset 0 -2px 0 var(--tg-side-a-key); }
 .tg-claimed-b { background: var(--tg-side-b); color: var(--tg-side-b-ink); box-shadow: inset 0 -2px 0 var(--tg-side-b-key); }
 .tg-claimed-refund { background: var(--tg-card-sunk); color: var(--tg-ink); border: var(--tg-border-hair) solid var(--tg-line); }
+
+/* Demo video and source links (hero and footer) */
+.tg-projlinks { display: inline-flex; gap: var(--tg-s-4); flex-wrap: wrap; align-items: center; }
+.tg-projlinks a { display: inline-flex; align-items: center; gap: 6px; color: var(--tg-ink); font-size: var(--tg-text-14); font-weight: 600; text-decoration: none; }
+.tg-projlinks a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.tg-projlinks svg { flex: none; }
+.tg-footer .tg-footer-links { margin-left: auto; }
+.tg-footer .tg-footer-links a { font-size: var(--tg-text-12); color: var(--tg-ink-2); }

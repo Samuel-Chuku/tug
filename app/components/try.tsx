@@ -8,6 +8,7 @@ import { DUELS } from '../../keeper/src/duels.ts';
 import { isQuick, type Market } from '../lib/tug.ts';
 import { clock } from './rope.tsx';
 import { TestWalletName } from './test-wallet.ts';
+import { ProjectLinks } from './links.tsx';
 
 type Step = 'idle' | 'wallet' | 'funding' | 'pick' | 'starting';
 
@@ -27,6 +28,7 @@ export function Hero({ markets }: { markets: Market[]; now: number }) {
       <div className="tg-hero-act">
         <Link className="tg-btn tg-btn-hero" href="/try?start=1">Try a 5-minute tug, no wallet</Link>
         <p className="tg-small tg-muted">A funded test wallet in this browser, devnet money. Or use Phantom or Solflare from the top bar.</p>
+        <ProjectLinks />
       </div>
     </section>
   );

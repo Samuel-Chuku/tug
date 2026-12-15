@@ -49,7 +49,7 @@ export function Home({ initial }: { initial?: Initial }) {
   return (
     <>
       <Hero markets={markets} now={now} />
-      <StatTiles markets={markets.filter(m => !isQuick(m))} live={live} open={open} now={now} />
+      <StatTiles markets={markets} live={live} open={open} now={now} />
       <div className="tg-grid">
         <div className="tg-col">
           {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />

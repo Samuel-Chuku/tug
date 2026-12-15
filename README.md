@@ -1,3 +1,10 @@
+**Judges: you can try Tug end to end in about 12 minutes, with no wallet and no setup.**\
+**Try it:** [tug-nine.vercel.app](https://tug-nine.vercel.app) and press **Try a 5-minute tug, no wallet**.
+
+1. **Start a 5-minute tug with no wallet.** Your browser gets a test wallet with devnet test money. Pick a match-up and back a side within 2 minutes.
+2. **Claim.** The race runs 5 minutes, then the final prices are proven and the market settles. If your side won, press **Claim**.
+3. **Verify, then Try to tamper.** **Verify this result** reruns all 21 checks in your browser. **Try to tamper** changes one CoinGecko price by 1% in a copy of the proof, and the signature check fails.
+
 # Tug
 
 **Back a crypto narrative. The best basket over 6 hours wins the pot.**
@@ -8,7 +15,7 @@ Tug runs head-to-head markets between crypto narratives, such as *Real World Ass
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
 
-**Live app:** [tug-nine.vercel.app](https://tug-nine.vercel.app) (devnet, test USDC)
+**Live app:** [tug-nine.vercel.app](https://tug-nine.vercel.app) (devnet, test USDC). Quick tugs (5 minutes) are a demo mode for judges; real markets run 6 hours.
 
 <!-- Before submission: demo video link goes here. -->
 

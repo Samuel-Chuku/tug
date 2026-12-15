@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { arrange, collectable, usdc } from '../lib/market.ts';
+import { arrange, collectable, result, usdc } from '../lib/market.ts';
 import type { Prices } from '../lib/server.ts';
 import { isQuick, type Config, type Market, type Position } from '../lib/tug.ts';
 import { Hero, QuickStatus } from './try.tsx';
@@ -116,6 +116,30 @@ export function MarketsPage() {
     <>
       <StatTiles markets={tug.data.markets} live={live} open={open} now={now} />
       <PastMarketsCard past={past} config={tug.data.config} now={now} positions={tug.positions} full />
+    </>
+  );
+}
+
+/** /try: the judge entry point, and every recent quick tug with how it ended. */
+export function QuickPage({ initial }: { initial?: Initial }) {
+  const tug = useTug(initial, 5_000), now = useNow(initial?.now);
+  const markets = tug.data?.markets ?? [], quick = markets.filter(isQuick).sort((a, b) => b.lockTs - a.lockTs);
+  return (
+    <>
+      <Hero markets={markets} now={now} />
+      <Card icon="list" title="Recent quick tugs" sub="5-minute demo markets on devnet. Each one is settled by proven CoinGecko prices and can be verified.">
+        {!quick.length ? <div className="tg-well tg-empty"><b>No quick tugs yet</b><p>Start the first one above.</p></div> : (
+          <ul className="tg-quick-list">
+            {quick.map(m => (
+              <li key={m.id}>
+                <Link className="tg-link" href={`/m/${m.id}`}>{m.a.label} vs {m.b.label}</Link>
+                <span className="tg-mono tg-small tg-muted">#{m.id}</span>
+                <span className="tg-small">{now < m.lockTs ? 'Taking bets' : m.state === 0 ? (now < m.endTs ? 'Racing' : 'Settling') : result(m, now, tug.data!.config.toleranceS)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

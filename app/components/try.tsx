@@ -75,14 +75,14 @@ export function Hero({ markets, now }: { markets: Market[]; now: number }) {
     <section className="tg-card tg-hero" aria-labelledby="hero-title">
       <div className="tg-hero-main">
         <h1 id="hero-title" className="tg-hero-title">AI coins or memecoins? Pick a side, settled by CoinGecko.</h1>
-        <p className="tg-hero-sub">Two baskets of real coins race. The better basket takes the pool. Every price is a proven CoinGecko response, checked by a Solana program.</p>
+        <p className="tg-hero-sub">Two baskets of real coins race. The better one takes the pool. Every price is a proven CoinGecko response, checked on Solana.</p>
         {n > 0 && <p className="tg-hero-live"><span className="tg-live-dot" aria-hidden="true" /> {n} markets settled · every result passes 21 public checks</p>}
       </div>
       <div className="tg-hero-act">
         {step === 'idle' && (
           <>
             <button type="button" className="tg-btn tg-btn-hero" onClick={start}>Try a 5-minute tug, no wallet</button>
-            <p className="tg-small tg-muted">We make a test wallet in this browser and fund it with devnet test money. Or <button type="button" className="tg-linkbtn" onClick={connectReal}>connect Phantom/Solflare</button>.</p>
+            <p className="tg-small tg-muted">A funded test wallet in this browser, devnet money. Or <button type="button" className="tg-linkbtn" onClick={connectReal}>connect Phantom/Solflare</button>.</p>
           </>
         )}
         {(step === 'wallet' || step === 'funding') && <p className="tg-well tg-small" role="status">{step === 'wallet' ? 'Making your test wallet…' : 'Sending test USDC and SOL to your test wallet…'}</p>}

@@ -145,7 +145,7 @@ export function VerifyCard({ m, proofs }: { m: Market; proofs?: Proofs }) {
                       <span className="tg-check-dot" aria-hidden="true">{cls === 'ok' ? <Check width={3} /> : cls === 'bad' ? '✕' : null}</span>
                       <span>{label(c.name)}<span className="tg-sr">{visible ? (c.ok ? ': passed' : ': failed') : ': checking'}</span></span>
                       <span className="tg-check-val">{visible ? value(c) : ''}</span>
-                      {(() => { const e = visible && evidence(c.name, m, proofs); return e ? <a className="tg-check-link" href={e.href} target={e.inside ? undefined : '_blank'} rel="noopener" title={`See it yourself: ${e.what}`} aria-label={`See it yourself: ${e.what}`}>{e.inside ? <svg className="tg-ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Ext />}</a> : <span />; })()}
+                      {(() => { const e = visible && evidence((g.title === 'Starting prices' ? 'Start: ' : g.title === 'Final prices' ? 'End: ' : '') + c.name, m, proofs); return e ? <a className="tg-check-link" href={e.href} target={e.inside ? undefined : '_blank'} rel="noopener" title={`See it yourself: ${e.what}`} aria-label={`See it yourself: ${e.what}`}>{e.inside ? <svg className="tg-ext" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Ext />}</a> : <span />; })()}
                       {visible && !c.ok && c.detail && <span className="tg-check-why">Did not match: {c.detail}</span>}
                     </li>
                   );

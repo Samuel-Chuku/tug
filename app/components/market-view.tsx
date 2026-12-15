@@ -1,9 +1,11 @@
 'use client';
 /** Cards shared by the home and market pages: line-ups, timeline, your bets, past markets, how it works. */
 import Link from 'next/link';
-import { betStatus, collectable, myBets, percent, phase, result, usdc, when } from '../lib/market.ts';
-import { useState } from 'react';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { betStatus, collectable, myBets, payout, percent, phase, result, usdc, when } from '../lib/market.ts';
+import { useEffect, useState } from 'react';
+import { PublicKey } from '@solana/web3.js';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { positionPda } from '../lib/tug.ts';
 import { useApi } from './hooks.ts';
 import type { Bet } from '../lib/bets.ts';
 import type { Snapshot } from '../lib/server.ts';
@@ -66,7 +68,7 @@ export function YourBetsCard({ markets, positions, config, now, onChange, loaded
                 <span>#{m.id} · {usdc(r.amount)} USDC on {r.side === 0 ? m.a.label : m.b.label}{r.ts ? ` · ${time(r.ts)}` : ''}{total}</span>
                 {lead && p && <span>{betStatus(m, p, now, config)}</span>}
               </div>
-              {lead && p ? (collectable(m, p) ? <CollectButton m={m} position={p} onChange={onChange} small /> : lost ? <span className="tg-small">Lost</span> : p.claimed ? <span className="tg-small tg-muted">{m.state === 2 ? 'Refunded' : 'Claimed'} ✓</span> : m.state === 0 ? <Chip kind="est">Running</Chip> : null) : null}
+              {lead && p ? (collectable(m, p) ? <CollectButton m={m} position={p} onChange={onChange} small /> : lost ? <span className="tg-small">Lost</span> : p.claimed ? <Claimed m={m} p={p} /> : m.state === 0 ? <Chip kind="est">Running</Chip> : null) : null}
               {r.tx && <a className="tg-link tg-small" href={solscan(r.tx)} target="_blank" rel="noopener" aria-label={`Bet transaction ${short(r.tx)} on Solscan`}><Ext /></a>}
             </li>
           );
@@ -122,5 +124,25 @@ export function BettorsCard({ m, bets, error }: { m: Market; bets?: Bet[]; error
         </div>
       )}
     </Card>
+  );
+}
+
+/** "✓ Claimed 70.79 USDC · Payout transaction": the payout, and the newest transaction on this bet's account (the claim or refund). */
+export function Claimed({ m, p }: { m: Market; p: Position }) {
+  const { connection } = useConnection(), { publicKey } = useWallet();
+  const [tx, setTx] = useState<string>();
+  useEffect(() => {
+    if (!publicKey) return;
+    let live = true;
+    connection.getSignaturesForAddress(positionPda(new PublicKey(m.address), publicKey), { limit: 1 }, 'confirmed')
+      .then(s => { if (live && s[0]) setTx(s[0].signature); }).catch(() => {});
+    return () => { live = false; };
+  }, [connection, publicKey, m.address]);
+  const refund = m.state === 2 || (m.state === 3 && m.winner === 255);
+  return (
+    <span className="tg-claimed">
+      <b>✓ {refund ? 'Refunded' : 'Claimed'} {usdc(payout(m, p))} USDC</b>
+      {tx && <a className="tg-link tg-small" href={solscan(tx)} target="_blank" rel="noopener">{refund ? 'Refund' : 'Payout'} transaction <Ext /></a>}
+    </span>
   );
 }

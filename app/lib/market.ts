@@ -112,6 +112,13 @@ export const when = (ts: number): string => {
   return `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}, ${d.toISOString().slice(11, 16)} UTC`;
 };
 
+/** What a finished bet paid out (or will): the winner's share, the stake back on a refund, 0 if it lost. */
+export function payout(m: Market, p: Position): bigint {
+  if (m.state === 2 || ((m.state === 3) && m.winner === 255)) return BigInt(p.amount);
+  if ((m.state === 1 || m.state === 3) && p.side === m.winner) return share(m, p, BigInt(m.feePaid));
+  return 0n;
+}
+
 /** A position's part of the whole pool, after the fee, if its side wins. */
 function share(m: Market, p: Position, fee: bigint): bigint {
   const a = BigInt(m.poolA), b = BigInt(m.poolB);

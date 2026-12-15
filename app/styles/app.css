@@ -592,3 +592,5 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 .tg-bets-team { margin-left: var(--tg-s-2); font-size: 11px; color: var(--tg-ink-2); display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 6px; border: var(--tg-border-hair) solid var(--tg-line); }
 .tg-bets-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--tg-s-3); }
 @media (max-width: 479px) { .tg-bets-time { display: none; } }
+.tg-claimed { display: inline-flex; align-items: center; gap: var(--tg-s-2); flex-wrap: wrap; font-size: var(--tg-text-14); white-space: nowrap; }
+.tg-betbar-row .tg-claimed { margin-right: var(--tg-s-2); }

@@ -11,7 +11,7 @@ import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
 import { LineupCard } from './lineup.tsx';
 import type { Bet } from '../lib/bets.ts';
-import { BettorsCard, HowItWorksCard, TimelineCard, YourBetsCard } from './market-view.tsx';
+import { BettorsCard, Claimed, HowItWorksCard, TimelineCard, YourBetsCard } from './market-view.tsx';
 import { PastMarketsCard } from './past.tsx';
 import { StatTiles } from './stats.tsx';
 import { RaceCard } from './race.tsx';
@@ -162,6 +162,7 @@ function BetBar({ m, p, now, config }: { m: Market; p: Position; now: number; co
       <div className="tg-betbar-row">
         <Badge side={p.side} />
         <span><b>Your bet</b> · {usdc(p.amount)} USDC on {p.side === 0 ? m.a.label : m.b.label}</span>
+        {p.claimed && <Claimed m={m} p={p} />}
         <button type="button" className="tg-btn tg-btn-2 tg-btn-xs" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide ▴' : 'Show ▾'}</button>
       </div>
       {open && (

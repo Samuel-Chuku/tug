@@ -54,7 +54,8 @@ pub fn create_market(
     require!(lock_ts > Clock::get()?.unix_timestamp, TugError::BadSchedule);
     let length = end_ts.checked_sub(lock_ts).ok_or(TugError::BadSchedule)?;
     require!(
-        length == MARKET_S || (length == SHORT_MARKET_S && config.allow_short),
+        length == MARKET_S
+            || ((length == SHORT_MARKET_S || length == QUICK_MARKET_S) && config.allow_short),
         TugError::BadSchedule
     );
 

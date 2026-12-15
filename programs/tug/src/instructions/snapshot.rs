@@ -40,7 +40,7 @@ pub fn submit_snapshot(ctx: Context<SubmitSnapshot>, kind: u8) -> Result<()> {
     require!(known.contains(&signer), TugError::UnknownAttestor);
 
     let start = if kind == KIND_OPEN { market.lock_ts } else { market.end_ts };
-    let window = start..=start + config.tolerance_s as i64;
+    let window = start..=start + market.tolerance(config);
     let ts = claim.timestamp_s as i64;
     require!(window.contains(&ts), TugError::OutsideWindow);
     require!(

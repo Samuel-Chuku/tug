@@ -14,6 +14,11 @@ pub const SIDE_B: u8 = 1;
 pub const NO_WINNER: u8 = 255;
 pub const MARKET_S: i64 = 21_600;
 pub const SHORT_MARKET_S: i64 = 3_600;
+/// Quick tugs (design doc §4.5): 5 minutes, only while `allow_short`.
+pub const QUICK_MARKET_S: i64 = 300;
+/// A quick market's proof window and stale-void grace never exceed these.
+pub const QUICK_TOLERANCE_S: i64 = 240;
+pub const QUICK_GRACE_S: i64 = 900;
 /// Upper bound for `tolerance_s`. Below the shortest market, so the open window
 /// is always over before the close window starts.
 pub const MAX_TOLERANCE_S: u32 = 1_800;
@@ -48,6 +53,22 @@ pub struct Side {
     pub ids: [[u8; 40]; 10],
     pub id_lens: [u8; 10],
     pub weights: [u16; 10],
+}
+
+impl Market {
+    pub fn is_quick(&self) -> bool {
+        self.end_ts - self.lock_ts == QUICK_MARKET_S
+    }
+    /// The proof window for this market: the config's, capped for quick markets.
+    pub fn tolerance(&self, c: &Config) -> i64 {
+        let t = c.tolerance_s as i64;
+        if self.is_quick() { t.min(QUICK_TOLERANCE_S) } else { t }
+    }
+    /// How long a missing snapshot waits before the market can be voided.
+    pub fn grace(&self, c: &Config) -> i64 {
+        let g = c.void_grace_s as i64;
+        if self.is_quick() { g.min(QUICK_GRACE_S) } else { g }
+    }
 }
 
 impl Side {

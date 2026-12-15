@@ -41,7 +41,7 @@ pub fn settle(ctx: Context<Settle>) -> Result<()> {
     let market = &mut ctx.accounts.market;
     require!(market.state == STATE_OPEN, TugError::AlreadySettled);
     require!(
-        Clock::get()?.unix_timestamp > market.end_ts + config.tolerance_s as i64,
+        Clock::get()?.unix_timestamp > market.end_ts + market.tolerance(config),
         TugError::TooEarly
     );
 
@@ -81,8 +81,8 @@ pub fn settle(ctx: Context<Settle>) -> Result<()> {
 }
 
 pub fn void_if_stale(ctx: Context<VoidIfStale>) -> Result<()> {
-    let grace = ctx.accounts.config.void_grace_s as i64;
     let market = &mut ctx.accounts.market;
+    let grace = market.grace(&ctx.accounts.config);
     require!(market.state == STATE_OPEN, TugError::AlreadySettled);
     let now = Clock::get()?.unix_timestamp;
     let stale = (market.open_ts == 0 && now > market.lock_ts + grace)

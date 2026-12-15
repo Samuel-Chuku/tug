@@ -324,6 +324,41 @@ test('a missing snapshot voids only after the grace period', async () => {
   w.setNow(k.endTs + 7201); await k.void();
 });
 
+// ---- quick tugs (design doc §4.5)
+
+const QUICK = 300;
+
+test('a quick market (5 minutes) is accepted only while allow_short', async () => {
+  const w = await world();
+  await w.market(1, { endTs: T0 + HOUR + QUICK });
+  for (const len of [QUICK - 1, QUICK + 1]) await rejects(w.market(2, { endTs: T0 + HOUR + len }), 'BadSchedule');
+  await w.send(w.admin, t.setParamsIx(w.admin, w.config, { ...w.params, short: false }));
+  await rejects(w.market(3, { endTs: T0 + HOUR + QUICK }), 'BadSchedule');
+});
+
+test('a quick market takes proofs only within 240 s of each boundary', async () => {
+  // A rejected submit leaves its buffer behind, so each rejection uses a fresh market.
+  const w = await world(), q = id => w.market(id, { endTs: T0 + HOUR + QUICK });
+  const [late, slow, closeLate, m] = [await q(1), await q(2), await q(3), await q(4)], u = [await w.user(), await w.user()];
+  await m.enter(u[0], 0, 100); await m.enter(u[1], 1, 100);
+  w.setNow(late.lockTs + 239); await rejects(late.snap(0, flat(1), late.lockTs + 241), 'OutsideWindow');
+  w.setNow(slow.lockTs + 241); await rejects(slow.snap(0, flat(1), slow.lockTs + 100), 'SubmissionOutsideWindow');
+  w.setNow(closeLate.lockTs + 240); await closeLate.snap(0, flat(1), closeLate.lockTs + 240);
+  w.setNow(closeLate.endTs + 239); await rejects(closeLate.snap(1, sides(2, 1), closeLate.endTs + 241), 'OutsideWindow');
+
+  w.setNow(m.lockTs + 240); await m.snap(0, flat(1), m.lockTs + 240);
+  w.setNow(m.endTs + 60); await m.snap(1, sides(2, 1), m.endTs + 30);
+  w.setNow(m.endTs + 240); await rejects(m.settle(), 'TooEarly');
+  w.setNow(m.endTs + 241); await m.settle(); assert.equal(m.read().state, 1);
+});
+
+test('a quick market with a missing snapshot voids after 900 s', async () => {
+  const w = await world(), m = await w.market(1, { endTs: T0 + HOUR + QUICK }), u = await w.user();
+  await m.enter(u, 0, 100);
+  w.setNow(m.lockTs + 900); await rejects(m.void(), 'TooEarly');
+  w.setNow(m.lockTs + 901); await m.void(); await m.refund(u); assert.equal(w.bal(u.token), 1_000_000_000n);
+});
+
 test('a market with both snapshots can never be voided as stale', async () => {
   const w = await world(), { m } = await ready(w, { close: sides(2, 1) });
   w.setNow(m.endTs + 999_999); await rejects(m.void(), 'TooEarly'); await m.settle();

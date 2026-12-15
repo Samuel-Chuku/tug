@@ -13,7 +13,7 @@ const ICON = 'data:image/svg+xml;base64,' + (typeof btoa === 'function' ? btoa('
 
 export class TestWalletAdapter extends BaseSignerWalletAdapter<'Test wallet'> {
   name = TestWalletName;
-  url = 'https://tug-nine.vercel.app';
+  url = 'https://tug.hirving.dev';
   icon = ICON;
   supportedTransactionVersions: ReadonlySet<TransactionVersion> = new Set(['legacy', 0] as const);
   private kp: Keypair | null = null;

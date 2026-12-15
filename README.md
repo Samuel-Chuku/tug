@@ -8,7 +8,9 @@ Tug runs head-to-head markets between crypto narratives, such as *Real World Ass
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
 
-<!-- Before submission: demo video and live app link go here. -->
+**Live app:** [tug-nine.vercel.app](https://tug-nine.vercel.app) (devnet, test USDC)
+
+<!-- Before submission: demo video link goes here. -->
 
 ![A settled market: the rope at the winner, the race chart, and Verify passing all 21 checks](assets/screenshots/market-verified-dark.webp)
 

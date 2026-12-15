@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { arrange, betStatus, collectable, result, usdc } from '../lib/market.ts';
@@ -85,7 +86,7 @@ export function MarketPage({ id, initial, market }: { id: string; initial?: Init
       )}
       {isQuick(m) && <QuickStatus m={m} now={now} />}
       {p && !due && BigInt(p.amount) > 0n && !(m.state === 0 && now < m.lockTs) && (
-        <Card icon="bet" title={`Your bet: ${usdc(p.amount)} USDC on ${p.side === 0 ? m.a.label : m.b.label}`} sub={betStatus(m, p, now, config)}><Link className="tg-link tg-small" href="/bets">All your bets →</Link></Card>
+        <BetBar m={m} p={p} now={now} config={config} />
       )}
       <RopeCard m={m} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
@@ -152,5 +153,26 @@ export function QuickPage({ initial, limit }: { initial?: Initial; limit: number
         )}
       </Card>
     </>
+  );
+}
+
+/** A slim reminder of your bet on this market. "Show" opens the status, payout and the market's times. */
+function BetBar({ m, p, now, config }: { m: Market; p: Position; now: number; config: Config }) {
+  const [open, setOpen] = useState(false), t = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 16);
+  return (
+    <section className="tg-card tg-betbar" aria-label="Your bet">
+      <div className="tg-betbar-row">
+        <Badge side={p.side} />
+        <span><b>Your bet</b> · {usdc(p.amount)} USDC on {p.side === 0 ? m.a.label : m.b.label}</span>
+        <button type="button" className="tg-btn tg-btn-2 tg-btn-xs" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide ▴' : 'Show ▾'}</button>
+      </div>
+      {open && (
+        <div className="tg-betbar-more tg-small">
+          <p>{betStatus(m, p, now, config)}.</p>
+          <p className="tg-mono">Market #{m.id} · {m.a.label} vs {m.b.label} · bets closed {t(m.lockTs)} · final prices {t(m.endTs)} UTC</p>
+          <Link className="tg-link" href="/bets">All your bets →</Link>
+        </div>
+      )}
+    </section>
   );
 }

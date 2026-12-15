@@ -576,3 +576,12 @@ html[data-theme="dark"] .tg-shot-light, html:not([data-theme="dark"]) .tg-shot-d
 @media (max-width: 479px) { .tg-duel { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .tg-duel .tg-btn { grid-column: 1 / -1; } }
 .tg-nowrap { flex-wrap: nowrap; }
 @media (max-width: 767px) { .tg-try-table th:nth-child(2), .tg-try-table td:nth-child(2) { display: none; } }
+
+/* Your bet, as a slim bar on a market page */
+.tg-betbar { padding: var(--tg-s-2) var(--tg-s-4); }
+.tg-betbar-row { display: flex; align-items: center; gap: var(--tg-s-2); font-size: var(--tg-text-14); }
+.tg-betbar-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-btn-xs { height: 28px; font-size: 11px; padding: 0 var(--tg-s-2); padding-bottom: 3px; }
+.tg-betbar-more { padding: var(--tg-s-2) 0 var(--tg-s-1); display: grid; gap: 4px; color: var(--tg-ink-2); }
+.tg-betbar-more p { margin: 0; }
+.tg-quick > .tg-btn { justify-self: start; }

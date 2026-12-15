@@ -6,9 +6,9 @@ import { ataPda } from '../lib/tug.ts';
 import { cancelled } from '../lib/errors.ts';
 
 /** Polls a JSON route. Keeps the last good data if a refresh fails. */
-export function useApi<T>(url: string | undefined, everyMs: number) {
-  const [data, setData] = useState<T>(), [error, setError] = useState<string>();
-  const current = useRef(url);
+export function useApi<T>(url: string | undefined, everyMs: number, initial?: T) {
+  const [data, setData] = useState<T | undefined>(initial), [error, setError] = useState<string>();
+  const current = useRef(url), first = useRef(true);
   const load = useCallback(async () => {
     if (!url) return;
     try {
@@ -20,7 +20,10 @@ export function useApi<T>(url: string | undefined, everyMs: number) {
   }, [url]);
   useEffect(() => {
     current.current = url;
-    setData(undefined); setError(undefined);
+    // Server-rendered data stays on screen until the first refresh replaces it.
+    if (!(first.current && initial !== undefined)) setData(undefined);
+    first.current = false;
+    setError(undefined);
     void load();
     const t = setInterval(() => { if (!document.hidden) void load(); }, everyMs);
     return () => clearInterval(t);
@@ -29,8 +32,8 @@ export function useApi<T>(url: string | undefined, everyMs: number) {
 }
 
 /** Seconds since 1970, ticking. 0 until the page is running in a browser, so the server and browser agree. */
-export function useNow(): number {
-  const [now, setNow] = useState(0);
+export function useNow(initial = 0): number {
+  const [now, setNow] = useState(initial);
   useEffect(() => {
     const tick = () => setNow(Math.floor(Date.now() / 1000));
     tick();
@@ -49,7 +52,13 @@ export function useUsdc() {
     try { setBalance(BigInt((await connection.getTokenAccountBalance(ataPda(publicKey), 'confirmed')).value.amount)); }
     catch (e) { setBalance(/could not find account/i.test(String(e)) ? 0n : undefined); }
   }, [connection, publicKey]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    // The judge faucet announces new test money, so every balance on screen refreshes.
+    const again = () => void load();
+    window.addEventListener('tg-funds', again);
+    return () => window.removeEventListener('tg-funds', again);
+  }, [load]);
   return { balance, reload: load };
 }
 

@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { arrange, collectable, usdc } from '../lib/market.ts';
 import type { Prices } from '../lib/server.ts';
-import type { Config, Market, Position } from '../lib/tug.ts';
+import { isQuick, type Config, type Market, type Position } from '../lib/tug.ts';
+import { Hero, QuickStatus } from './try.tsx';
+import { TamperCard } from './tamper.tsx';
 import { BetCard, CollectButton } from './bet.tsx';
 import { useApi, useNow } from './hooks.ts';
 import { LineupCard } from './lineup.tsx';
@@ -17,9 +19,11 @@ import { RopeCard, type Proofs } from './rope.tsx';
 import { Card } from './ui.tsx';
 import { VerifyCard } from './verify.tsx';
 
-export function useTug() {
+export type Initial = { markets: Market[]; config: Config; now: number };
+
+export function useTug(initial?: Initial, everyMs = 15_000) {
   const { publicKey } = useWallet();
-  const all = useApi<{ markets: Market[]; config: Config }>('/api/markets', 15_000);
+  const all = useApi<{ markets: Market[]; config: Config }>('/api/markets', everyMs, initial && { markets: initial.markets, config: initial.config });
   const mine = useApi<{ positions: Position[] }>(publicKey ? `/api/positions?owner=${publicKey.toBase58()}` : undefined, 30_000);
   const positions = publicKey ? mine.data?.positions ?? [] : [];
   return { ...all, positions, connected: !!publicKey, betsLoaded: !!mine.data, betsError: mine.error, refresh: () => { void all.reload(); void mine.reload(); } };
@@ -30,19 +34,21 @@ const useRace = (m?: Market) => useApi<Race>(m && m.openTs ? `/api/race?market=$
 const useProofs = (m?: Market) => useApi<Proofs>(m && (m.openTs || m.state !== 0) ? `/api/snapshots?market=${m.id}` : undefined, 60_000);
 
 function Loading({ error }: { error?: string }) {
-  return <Card icon="rope" title="Today's tug"><p className={error ? 'tg-error' : 'tg-muted'} role="status">{error ? `Couldn't reach Solana devnet. Your funds are unaffected. Retrying shortly. (${error})` : 'Loading markets…'}</p></Card>;
+  return <Card icon="rope" title="Today's tug"><p className={error ? 'tg-error' : 'tg-muted'} role="status">{error ? `Couldn't reach Solana devnet. Your funds are unaffected. Retrying shortly. (${error})` : 'Reading markets from Solana devnet…'}</p></Card>;
 }
 
-export function Home() {
-  const tug = useTug(), now = useNow();
-  const { open, live, past } = tug.data && now ? arrange(tug.data.markets, now) : { open: undefined, live: undefined, past: [] };
+export function Home({ initial }: { initial?: Initial }) {
+  const tug = useTug(initial), now = useNow(initial?.now);
+  // Quick tugs live on their own pages; the home page shows the scheduled 6-hour markets.
+  const { open, live, past } = tug.data && now ? arrange(tug.data.markets.filter(m => !isQuick(m)), now) : { open: undefined, live: undefined, past: [] };
   const shown = live ?? open ?? past[0];
   const prices = usePrices(shown), proofs = useProofs(shown), race = useRace(shown);
-  if (!tug.data || !now) return <Loading error={tug.error} />;
+  if (!tug.data || !now) return <><Hero markets={[]} now={now} /><Loading error={tug.error} /></>;
   const { config, markets } = tug.data, pos = (m?: Market) => m && tug.positions.find(p => p.marketId === m.id);
   return (
     <>
-      <StatTiles markets={markets} live={live} open={open} now={now} />
+      <Hero markets={markets} now={now} />
+      <StatTiles markets={markets.filter(m => !isQuick(m))} live={live} open={open} now={now} />
       <div className="tg-grid">
         <div className="tg-col">
           {shown ? <RopeCard m={shown} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={shown === live ? "Today's tug" : shown === open ? 'Next tug' : 'Last tug'} />
@@ -61,9 +67,11 @@ export function Home() {
   );
 }
 
-export function MarketPage({ id }: { id: string }) {
-  const tug = useTug(), now = useNow();
-  const m = tug.data?.markets.find(x => x.id === id);
+export function MarketPage({ id, initial, market }: { id: string; initial?: Initial; market?: Market }) {
+  // A quick tug changes every few seconds, so its page looks more often.
+  const quick = market ? isQuick(market) : false;
+  const tug = useTug(initial, quick ? 4_000 : 15_000), now = useNow(initial?.now);
+  const m = tug.data?.markets.find(x => x.id === id) ?? market;
   const prices = usePrices(m), proofs = useProofs(m), race = useRace(m), bets = useApi<{ bets: Bet[] }>(m ? `/api/bets?market=${m.id}` : undefined, 60_000);
   if (!tug.data || !now) return <Loading error={tug.error} />;
   if (!m) return <Card icon="flag" title={`Market #${id}`}><div className="tg-well tg-empty"><b>There is no market #{id}</b><p><Link className="tg-link" href="/">See today&apos;s market</Link></p></div></Card>;
@@ -75,10 +83,11 @@ export function MarketPage({ id }: { id: string }) {
           <CollectButton m={m} position={p} onChange={tug.refresh} />
         </Card>
       )}
+      {isQuick(m) && <QuickStatus m={m} now={now} />}
       <RopeCard m={m} config={config} now={now} prices={prices.data} pricesError={prices.error} proofs={proofs.data} title={`${m.a.label} vs ${m.b.label}`} />
-      <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
       {m.state === 0 && now < m.lockTs && <BetCard m={m} config={config} position={p} now={now} onChange={tug.refresh} />}
-      <div id="verify"><VerifyCard m={m} proofs={proofs.data} /></div>
+      <RaceCard m={m} race={race.data} error={race.error} proofs={proofs.data} now={now} />
+      <div id="verify" className="tg-verify-pair"><VerifyCard m={m} proofs={proofs.data} />{m.openTs > 0 && <TamperCard m={m} />}</div>
       <div className="tg-grid">
         <LineupCard m={m} prices={prices.data} race={race.data} error={prices.error} />
         <div className="tg-col">
@@ -102,7 +111,7 @@ export function BetsPage() {
 export function MarketsPage() {
   const tug = useTug(), now = useNow();
   if (!tug.data || !now) return <Loading error={tug.error} />;
-  const { open, live, past } = arrange(tug.data.markets, now);
+  const { open, live, past } = arrange(tug.data.markets.filter(m => !isQuick(m)), now);
   return (
     <>
       <StatTiles markets={tug.data.markets} live={live} open={open} now={now} />

@@ -1,5 +1,5 @@
 /** What a market means to a person: its phase, live returns, payouts and amounts. Pure functions. */
-import type { Config, Market, Position, Side } from './tug.ts';
+import { tolFor, type Config, type Market, type Position, type Side } from './tug.ts';
 
 export type Phase = 'open' | 'refunding' | 'locked' | 'live' | 'ended' | 'settling' | 'settled' | 'voided';
 
@@ -11,7 +11,7 @@ export function phase(m: Market, now: number, toleranceS: number): Phase {
   if (m.poolA === '0' || m.poolB === '0') return 'refunding';
   if (!m.openTs) return 'locked';
   if (now < m.endTs) return 'live';
-  return m.closeTs && now > m.endTs + toleranceS ? 'settling' : 'ended';
+  return m.closeTs && now > m.endTs + tolFor(m, toleranceS) ? 'settling' : 'ended';
 }
 
 export const PHASE_TEXT: Record<Phase, string> = {

@@ -1,4 +1,9 @@
 import { Home } from '../components/home.tsx';
-export default function Page() {
-  return <><h1 className="tg-sr">Tug: back a crypto narrative. Best basket in 6 hours wins.</h1><Home /></>;
+import { initialData } from '../lib/initial.ts';
+
+// Rendered on the server from cached chain data, refreshed every 15 s, so the first screen is never empty.
+export const revalidate = 15;
+
+export default async function Page() {
+  return <Home initial={await initialData()} />;
 }

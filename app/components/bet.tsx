@@ -83,7 +83,7 @@ function BetForm({ m, config, position, onChange }: { m: Market; config: Config;
         </div>
         <p id={`help-${m.id}`} className="tg-note" role={problem ? 'alert' : undefined}>{problem ?? (balance === undefined ? `Bets from ${usdc(config.minStake)} to ${usdc(config.maxStake)} USDC.` : `You have ${usdc(balance)} devnet USDC.`)}</p>
         <div className="tg-well tg-payout">
-          <div><span>If {label(pick)} wins, you get</span><b>{back !== undefined ? `${usdc(back)} USDC` : '—'}</b></div>
+          <div><span>If {label(pick)} wins, you get</span><b>{back !== undefined ? `${usdc(back)} USDC` : 'Your stake back, until the other side has bets'}</b></div>
           <div><span>Your bet{already ? ' in total' : ''}</span><b>{usdc(already + (typed ?? 0n))} USDC</b></div>
           <p className="tg-note">{back !== undefined ? `At current pools, after the ${config.feeBps / 100}% fee. It changes as others bet.` : `If nobody bets on ${label(1 - pick)}, everyone is refunded.`}</p>
         </div>

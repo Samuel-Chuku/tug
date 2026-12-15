@@ -127,3 +127,11 @@ const payout = (name: 'claim' | 'refund') => (owner: PublicKey, market: PublicKe
   ix(name, [meta(owner, false, true), meta(market, true), meta(vaultPda(market), true), meta(positionPda(market, owner), true), meta(ataPda(owner), true), meta(TOKEN, false)]);
 export const claimIx = payout('claim');
 export const refundIx = payout('refund');
+
+/** Quick tugs (design doc §4.5): 5-minute markets whose proof window is capped at 240 s and stale grace at 900 s. */
+export const QUICK_S = 300;
+export const isQuick = (m: { lockTs: number; endTs: number }): boolean => m.endTs - m.lockTs === QUICK_S;
+export const tolFor = (m: { lockTs: number; endTs: number }, toleranceS: number): number => (isQuick(m) ? Math.min(toleranceS, 240) : toleranceS);
+export const graceFor = (m: { lockTs: number; endTs: number }, graceS: number): number => (isQuick(m) ? Math.min(graceS, 900) : graceS);
+/** "15 minutes" or "4 minutes", for check labels. */
+export const windowText = (s: number): string => `${Math.round(s / 60)} minutes`;

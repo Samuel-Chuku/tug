@@ -30,6 +30,9 @@ function label(name: string): string {
     "Fee is within the program's 5% limit": 'Fee within the 5% limit',
   };
   if (exact[name]) return exact[name];
+  // Quick tugs have a 4-minute window (design doc §4.5).
+  const win = name.match(/^(prices proven|proof reached Solana) within (\d+) minutes of the deadline$/);
+  if (win) return win[1] === 'prices proven' ? `Prices proven within ${win[2]} min` : `Posted to Solana within ${win[2]} min`;
   const ret = name.match(/^(.*): return matches the program's$/);
   if (ret) return `${ret[1]} return recomputed`;
   if (name.startsWith('Winner: ')) return 'Winner matches settlement';
@@ -46,7 +49,7 @@ const value = (c: Row) => {
 /** Where each check can be seen for yourself (Samuel, 12 Dec): the transaction, account or list it reads. */
 function evidence(name: string, m: Market, proofs?: Proofs): { href: string; what: string; inside?: boolean } | undefined {
   const tx = (k: 'open' | 'close') => proofs?.snapshots.find(s => s.kind === k)?.tx, acct = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;
-  const kind = name.startsWith('Start: ') ? 'open' : name.startsWith('End: ') ? 'close' : undefined, rest = name.replace(/^(Start|End): /, '');
+  const kind = name.startsWith('Start: ') ? 'open' : name.startsWith('End: ') ? 'close' : undefined, rest = name.replace(/^(Start|End): /, '').replace(/within \d+ minutes/, 'within 15 minutes');
   if (kind) {
     // Each proof check opens its own section of the decoded proof (Samuel, 12 Dec).
     const section: Record<string, string> = {

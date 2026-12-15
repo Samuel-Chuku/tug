@@ -4,7 +4,7 @@
  */
 import { Buffer } from 'buffer';
 import { PublicKey, type Connection } from '@solana/web3.js';
-import { bufferPda, configPda, decodeConfig, decodeMarket, DISC, marketPda, PROGRAM, type Market as AppMarket } from './tug.ts';
+import { bufferPda, configPda, decodeConfig, decodeMarket, DISC, marketPda, PROGRAM, tolFor, windowText, type Market as AppMarket } from './tug.ts';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 
@@ -98,9 +98,9 @@ export function verifyMarket(x: Input): Report {
     });
     check(c.parameters === priceParameters(ids), `${label}: the request was CoinGecko's price API, for exactly these 20 coins`);
     check(c.provider === 'http' && toHex(keccak(c.parameters)) === '0x' + m.paramsHash, `${label}: that request was fixed when the market was created`);
-    const inside = (t: number) => t >= boundary && t <= boundary + x.toleranceS;
-    check(inside(c.timestampS), `${label}: prices proven within 15 minutes of the deadline`, `${c.timestampS - boundary} s after`);
-    check(inside(s.submittedAt), `${label}: proof reached Solana within 15 minutes of the deadline`, `${s.submittedAt - boundary} s after`);
+    const win = tolFor(x.market, x.toleranceS), inside = (t: number) => t >= boundary && t <= boundary + win;
+    check(inside(c.timestampS), `${label}: prices proven within ${windowText(win)} of the deadline`, `${c.timestampS - boundary} s after`);
+    check(inside(s.submittedAt), `${label}: proof reached Solana within ${windowText(win)} of the deadline`, `${s.submittedAt - boundary} s after`);
     attempt(`${label}: all 20 prices present`, () => {
       const p = pricesIn(c);
       if (check(p.size === 20 && ids.every(id => p.has(id) && parseE18(p.get(id)!) > 0n), `${label}: all 20 prices present`)) read[which] = p;
@@ -204,16 +204,37 @@ export async function inspectProof(c: Connection, id: string, kind: 0 | 1) {
   if (!account || !config) throw new Error('Solana devnet has no such market');
   const market = decodeMarket(address.toBase58(), account.data), { toleranceS, attestors } = decodeConfig(config.data);
   const snap = await findSnapshot(c, market, kind);
-  if (!snap) return { market, toleranceS };
+  if (!snap) return { market, toleranceS: tolFor(market, toleranceS) };
   const signer = recoverSigner(snap.claim), reclaim = await reclaimList(), deadline = kind ? market.endTs : market.lockTs;
   let request: unknown, context: unknown;
   try { request = JSON.parse(snap.claim.parameters); } catch { request = snap.claim.parameters; }
   try { context = JSON.parse(snap.claim.context); } catch { context = snap.claim.context; }
   return {
-    market, toleranceS, snap, signer, deadline,
+    market, toleranceS: tolFor(market, toleranceS), snap, signer, deadline,
     trusted: attestors.includes(signer), onReclaim: reclaim ? reclaim.includes(signer) : undefined,
     request, context, requestHash: toHex(keccak(snap.claim.parameters)), hashMatches: toHex(keccak(snap.claim.parameters)) === '0x' + market.paramsHash,
     expectedRequest: snap.claim.parameters === priceParameters([...market.a.ids, ...market.b.ids]),
     prices: pricesIn(snap.claim),
   };
+}
+
+/**
+ * "Try to tamper": copies the starting-price proof, raises one CoinGecko price by 1%, and reruns the checks.
+ * The attestor signed the original bytes, so the edited claim recovers to a different signer and fails.
+ */
+export async function tamperInBrowser(c: Connection, id: string) {
+  const address = marketPda(BigInt(id));
+  const [account, config] = await c.getMultipleAccountsInfo([address, configPda()], 'confirmed');
+  if (!account || !config) throw new Error('Solana devnet has no such market');
+  const market = decodeMarket(address.toBase58(), account.data), { toleranceS, attestors } = decodeConfig(config.data);
+  const open = await findSnapshot(c, market, 0);
+  if (!open) throw new Error('This market has no starting-price proof yet');
+  const coin = market.a.ids[0], before = pricesIn(open.claim).get(coin)!;
+  const after = String(Number(before) * 1.01);
+  const ctx = JSON.parse(open.claim.context);
+  ctx.extractedParameters.body = ctx.extractedParameters.body.replace(`"${coin}":{"usd":${before}}`, `"${coin}":{"usd":${after}}`);
+  const forged = { ...open, claim: { ...open.claim, context: JSON.stringify(ctx) } };
+  const signer = { real: recoverSigner(open.claim), forged: (() => { try { return recoverSigner(forged.claim); } catch { return 'no valid signer'; } })() };
+  const report = verifyMarket({ market: { ...market, state: 0, closeTs: 0 }, toleranceS, onChainAttestors: attestors, open: forged });
+  return { coin, before, after, signer, trusted: attestors, report };
 }

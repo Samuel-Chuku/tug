@@ -1,11 +1,14 @@
 /** Server only: chain reads and CoinGecko prices. Both keys stay here. Components may import its types, never its code. */
 import { Buffer } from 'buffer';
 import { PublicKey } from '@solana/web3.js';
-import { bufferPda, configPda, decodeConfig, decodeMarket, decodePosition, marketPda, positionPda, PROGRAM, snapshotEvent, type Config, type Market, type Position } from './tug.ts';
+import { bufferPda, configPda, decodeConfig, decodeMarket, decodePosition, isQuick, marketPda, positionPda, PROGRAM, snapshotEvent, type Config, type Market, type Position } from './tug.ts';
 
 const PUBLIC_RPC = 'https://api.devnet.solana.com';
-/** The two wallets that place the team's starter bets (keeper/src/seeder.ts). Public addresses. */
-const SEEDS = ['64VDr3jAbsLeZQjQ4DrcjAkuK1gtf7CvcNkh9cy6ziro', 'CoBNH9mRksn2zom8DRF29UDcHXdHmvemgXVK3Uzw1bpY'].map(k => new PublicKey(k));
+/** The wallets that place the team's starter bets (keeper/src/seeder.ts). Public addresses. */
+const SEEDS = [
+  '64VDr3jAbsLeZQjQ4DrcjAkuK1gtf7CvcNkh9cy6ziro', 'CoBNH9mRksn2zom8DRF29UDcHXdHmvemgXVK3Uzw1bpY', '2aYy52q5B9pGr1uHgYaH9oBq4kBqNo53w13RNdd7WS2s',
+  'KF5fwUUxxsdMctXYzVpGvaQBrXvzDHbewzbdKc8uiUu', '2Zq2NzCfUdMt2BpR4R1XyQ9cfwWR4EvwDW2K97qSj4yv', '2mgsD3D52mDRKwpT2iEwXxHrKWtpYqGxREta21ccbZXF',
+].map(k => new PublicKey(k));
 
 async function rpc(method: string, ...params: unknown[]): Promise<any> {
   let last: unknown;
@@ -44,7 +47,9 @@ const loadMarkets = cached(5_000, async (): Promise<Market[]> => {
   const { default: bs58 } = await import('./base58.ts');
   const { DISC } = await import('./tug.ts');
   const rows = await rpc('getProgramAccounts', PROGRAM.toBase58(), { encoding: 'base64', commitment: 'confirmed', filters: [{ memcmp: { offset: 0, bytes: bs58(Uint8Array.from(DISC['account:Market'])) } }] });
-  const ms: Market[] = rows.map((r: any) => decodeMarket(r.pubkey, bytes(r.account))).sort((x: Market, y: Market) => y.lockTs - x.lockTs).slice(0, 60);
+  const all: Market[] = rows.map((r: any) => decodeMarket(r.pubkey, bytes(r.account))).sort((x: Market, y: Market) => y.lockTs - x.lockTs);
+  // Quick tugs (5 minutes) would crowd out the scheduled markets, so each gets its own limit.
+  const ms = [...all.filter(m => !isQuick(m)).slice(0, 60), ...all.filter(m => isQuick(m)).slice(0, 20)];
   // The team's starter bets, so the pool bar can show them apart (disclosed in the app and README).
   const keys = ms.flatMap(m => SEEDS.map(s => positionPda(new PublicKey(m.address), s).toBase58()));
   for (let i = 0; i < keys.length; i += 100) {

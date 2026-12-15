@@ -5,6 +5,27 @@ import { phase, percent, returns, rope, usdc, type Phase } from '../lib/market.t
 import type { Prices, Settlement, Snapshot } from '../lib/server.ts';
 import type { Config, Market } from '../lib/tug.ts';
 import { Attribution, Badge, Card, Chip, ProofPill } from './ui.tsx';
+import { coinsOf, Pack } from './lineup.tsx';
+
+/** The coin cluster: hover, focus or tap shows the side's 10 coins as bubbles sized by weight. A tap keeps it open for 5 s. */
+function CoinPeek({ m, n, prices, children }: { m: Market; n: 0 | 1; prices?: Prices; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hold = (ms: number) => { clearTimeout(timer.current); setOpen(true); timer.current = setTimeout(() => setOpen(false), ms); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const side = n === 0 ? m.a : m.b, coins = coinsOf(m, n, prices);
+  return (
+    <div className={`tg-peek${n === 1 ? ' tg-peek-b' : ''}`} onPointerEnter={e => e.pointerType === 'mouse' && hold(60_000)} onPointerLeave={e => e.pointerType === 'mouse' && hold(250)}>
+      <button type="button" className="tg-logos" aria-expanded={open} aria-label={`Show the ${side.ids.length} coins in ${side.label}`} onClick={() => (open ? setOpen(false) : hold(5_000))} onKeyDown={e => e.key === 'Escape' && setOpen(false)}>{children}</button>
+      {open && (
+        <div className="tg-card tg-peek-pop" role="dialog" aria-label={`${side.label}: coins by weight`}>
+          <div className="tg-caps tg-small">{side.label} · bubble size = weight</div>
+          <Pack coins={coins} n={n} setHot={() => {}} loading={!prices} prices={prices} onTip={() => {}} height={200} />
+          <Attribution />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const hhmm = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 16) + ' UTC';
 const hms = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 19) + ' UTC';
@@ -61,10 +82,10 @@ function Scoreboard({ m, at, prices }: { m: Market; at: Phase; prices?: Prices }
     return (
       <div className={`tg-plate${n === 1 ? ' tg-plate-b' : ''}`}>
         <div className="tg-plate-name tg-caps">{n === 0 && <Badge side={0} />}<span>{side.label}</span>{n === 1 && <Badge side={1} />}</div>
-        <div className="tg-logos" aria-hidden="true">
+        <CoinPeek m={m} n={n} prices={prices}>
           {(n === 1 ? [...top].reverse() : top).map(c => { const img = prices?.coins[c.id]?.image; return img ? <img key={c.id} src={img} alt="" loading="lazy" /> : <span key={c.id} />; })}
           <span>+{side.ids.length - top.length}</span>
-        </div>
+        </CoinPeek>
         <div className="tg-score">{big}</div>
       </div>
     );

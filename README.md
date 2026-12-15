@@ -223,11 +223,30 @@ The full list, with the trust model, is in [EVALUATION.md §5](EVALUATION.md#5-l
 - Winnings not claimed within 30 days of a market ending go to the treasury.
 - The Tug team places small bets on both sides to get markets started, from wallets separate from the keeper's. The app says so.
 
-## Roadmap
+## What's next for Tug
 
-**Narrative Race: four themes, one pot.** Instead of two sides, a market pits four CoinGecko categories against each other, five coins each, and the best basket takes the pool. That's still 20 prices, so each snapshot stays one proof, at the same cost on Solana and against the same proof budget. It needs a new version of the program, with 2 to 4 sides per market, and a four-way view in the app and the verify tool.
+**1. To mainnet, safely.** Tug moves real money only once these are done, in this order:
+- **An independent audit** of the program, then mainnet USDC with low stake limits that rise as markets run cleanly.
+- **More than one attestor.** Accept a price only when two independent Reclaim attestors sign the same CoinGecko response, so no single signer can decide a market.
+- **Anyone can submit proofs.** Today only Tug's keeper may, because some proofs let the submitter set the timestamp. Once proofs carry a timestamp the submitter can't choose, the keeper becomes optional and the snapshot reward pays whoever posts first.
+- **A paid proof plan** with Reclaim, so the monthly quota never limits how many markets run.
+- **A second keeper** in another region, so one server going down never forces a refund.
+- **Upgrade authority** moved to a multisig, then frozen once the program is final.
 
-**Sell a bet before the market ends.** Today a bet stays in until settlement. Each bet would become a token on Solana that you can sell to someone else at any price you agree on, even while the market is running. Whoever holds the token at the end collects the winnings. The pool and the payout maths stay the same; the program would pay the token holder instead of the original bettor.
+**2. More ways to trade a narrative.**
+- **Narrative Race: four themes, one pot.** Four CoinGecko categories, five coins each, best basket takes the pool. That's still 20 prices, so one proof per snapshot at the same cost.
+- **Sell a bet before the market ends.** Each bet becomes a token you can sell at any price you agree on while the market runs; whoever holds it at the end collects.
+- **Tugs anyone can start.** Pick two categories and a length (1 hour to 1 week), and the market opens with the same rules and proofs.
+- **Leaderboards and streaks** for the best narrative calls, settled by the same proven prices.
+
+**3. Better baskets and data.**
+- Every CoinGecko category as a possible side, with liquidity checks before a market opens.
+- Methodology notes for each basket (why each coin is in it, and at what weight), published next to the market.
+- Historical race charts from CoinGecko for every past market, so anyone can backtest a narrative.
+
+**4. Easier to check.**
+- The verify tool as a package anyone can run with one command, and a public page of every market's 21 checks, refreshed daily.
+- A forged-proof refusal on every market, already live from 15 Dec, kept for every new market.
 
 ## Repository
 

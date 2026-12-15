@@ -141,7 +141,7 @@ export function Claimed({ m, p }: { m: Market; p: Position }) {
   const refund = m.state === 2 || (m.state === 3 && m.winner === 255);
   return (
     <span className="tg-claimed">
-      <b>✓ {refund ? 'Refunded' : 'Claimed'} {usdc(payout(m, p))} USDC</b>
+      <b className={`tg-claimed-pill tg-claimed-${refund ? 'refund' : p.side === 0 ? 'a' : 'b'}`}>✓ {refund ? 'Refunded' : 'Claimed'} {usdc(payout(m, p))} USDC</b>
       {tx && <a className="tg-link tg-small" href={solscan(tx)} target="_blank" rel="noopener">{refund ? 'Refund' : 'Payout'} transaction <Ext /></a>}
     </span>
   );

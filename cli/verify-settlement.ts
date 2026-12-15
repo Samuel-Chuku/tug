@@ -1,5 +1,6 @@
 /**
- * Check a Tug market yourself. Usage: npm run verify -- <market id>
+ * Check a Tug market yourself. Usage: npm run verify -- <market id> [--tamper]
+ * --tamper shows a failure: it raises one CoinGecko price by 1% in a copy of the starting proof, so the signature check must FAIL.
  * Needs no keys: everything comes from Solana devnet and Reclaim's public attestor list.
  */
 process.env.SOLANA_RPC_URL ||= 'https://api.devnet.solana.com';
@@ -32,7 +33,19 @@ async function main(): Promise<number> {
   console.log(`${when(m.lockTs)} to ${when(m.endTs)}, ${STATES[m.state] ?? 'unknown'}`);
   console.log(`Pools: ${m.a.label} ${Number(m.poolA) / 1e6} USDC, ${m.b.label} ${Number(m.poolB) / 1e6} USDC\n`);
 
-  const [config, reclaimAttestors, open, close] = [await getConfig(), await reclaimList(), await findSnapshot(m, 0), await findSnapshot(m, 1)];
+  const [config, reclaimAttestors, close] = [await getConfig(), await reclaimList(), await findSnapshot(m, 1)];
+  let open = await findSnapshot(m, 0);
+  if (process.argv.includes('--tamper') && open) {
+    // Edit one price in a copy of the proof. The attestor signed the original bytes, so the signer recovered from the copy changes.
+    const coin = m.a.ids[0], ctx = JSON.parse(open.claim.context), body: string = ctx.extractedParameters.body;
+    const before = body.match(new RegExp(`"${coin}":\\{"usd":([^{}]+)\\}`))?.[1];
+    if (before) {
+      const after = String(Number(before) * 1.01);
+      ctx.extractedParameters.body = body.replace(`"${coin}":{"usd":${before}}`, `"${coin}":{"usd":${after}}`);
+      open = { ...open, claim: { ...open.claim, context: JSON.stringify(ctx) } };
+      console.log(paint(33, `TAMPERED COPY: ${coin} changed from $${before} to $${after} in the starting proof. Expect FAIL.\n`));
+    }
+  }
   const r = verifyMarket({ market: m, toleranceS: config.toleranceS, voidGraceS: config.voidGraceS, onChainAttestors: config.attestors, reclaimAttestors, open, close });
 
   if (r.prices.some(p => p.open)) {

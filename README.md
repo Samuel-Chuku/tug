@@ -15,6 +15,8 @@ Tug runs head-to-head markets between crypto narratives, such as *Real World Ass
 
 Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financial Markets track. Solana devnet only, with test USDC.
 
+**Measured, not claimed:** 19 of 19 finished markets pass every verify check, every price proof landed inside its window, and a proof costs 96,000 to 146,000 compute units. Criteria, failure cases, results and limitations are in [EVALUATION.md](EVALUATION.md), and `npm run stats` reproduces the numbers from devnet.
+
 **Live app:** [tug-nine.vercel.app](https://tug-nine.vercel.app) (devnet, test USDC). Quick tugs (5 minutes) are a demo mode for judges; real markets run 6 hours.
 
 <!-- Before submission: demo video link goes here. -->
@@ -30,7 +32,7 @@ Built for the Long Tail hackathon (CoinGecko API × Superteam), Trading & Financ
 | | |
 |---|---|
 | Program (devnet) | [`EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S`](https://solscan.io/account/EcYCYhqys5VduAYcLXK1iD54GV3oeRk3bozEJzmj9g9S?cluster=devnet) |
-| Program source | commit [`5561165`](programs/tug/src), the last change to the program. The deployed bytes match a build of it (SHA-256 `7e404833…1add56`). |
+| Program source | commit [`d87f5df`](programs/tug/src), the last change to the program (adds 5-minute quick markets). The deployed bytes match a build of it (SHA-256 `649785c4…3dc2b81`). |
 | IDL | [`idl/tug.json`](idl/tug.json), also published on-chain (SHA-256 `8f9a20b1…0220b`) |
 | License | AGPL-3.0 |
 | Started | 9 December 2026 |
@@ -81,7 +83,7 @@ Prices are credited to CoinGecko everywhere they appear, including in the comman
 The [Anchor program](programs/tug/src) holds the money and makes the decisions:
 
 - **Custody.** Each market has its own USDC vault, owned by the program. The program can only pay bettors, the fee to the treasury, and a small reward to whoever submitted a proof.
-- **Proof verification on-chain.** The program hashes the proof with Keccak, recovers the signer with the `secp256k1_recover` syscall, and checks that it's a known Reclaim attestor. It also checks that the request is the one fixed at creation, and that both the proof and its submission fall in a 15-minute window. Then it reads all 20 prices. All of that takes about 97,000 compute units.
+- **Proof verification on-chain.** The program hashes the proof with Keccak, recovers the signer with the `secp256k1_recover` syscall, and checks that it's a known Reclaim attestor. It also checks that the request is the one fixed at creation, and that both the proof and its submission fall in a 15-minute window (4 minutes for 5-minute quick tugs). Then it reads all 20 prices. Measured on devnet: about 96,000 compute units for a starting proof, and about 145,000 for a final proof, which also computes both returns (`npm run stats`).
 - **Settlement.** The program computes returns in fixed-point arithmetic, so anyone can reproduce them to the last digit.
 
 ```mermaid
@@ -163,6 +165,8 @@ npm run verify -- 202612114
 
 The tool ignores what the keeper and the program claim. It rebuilds the price proofs from Solana's transaction history, recovers who signed them, recomputes both returns, and prints PASS or FAIL for each check.
 
+To see a failure, add `--tamper`: it raises one CoinGecko price by 1% in a copy of the starting proof, and the signature checks fail. `npm run stats` runs the checks on every market and reports timing and compute cost.
+
 ## Run it
 
 You need Node 22.19 or newer. The keeper also needs Linux x64 with glibc.
@@ -207,7 +211,10 @@ They cover every rule in the program, including a run of 200 random markets that
 
 ## Known limits
 
+The full list, with the trust model, is in [EVALUATION.md §5](EVALUATION.md#5-limitations).
+
 - The code has not been audited. It's a devnet prototype and isn't available for real money.
+- Quick tugs last 5 minutes, so some end within 0.01% and refund. Up to 5 start per day, to protect the proof quota.
 - The free Reclaim plan limits how many prices can be proven each month, so markets stop at a fixed budget and refund instead of settling without a proof.
 - The program clears the prices it stores, but Solana's transaction history keeps the proofs. That's what makes markets checkable later.
 - Winnings not claimed within 30 days of a market ending go to the treasury.

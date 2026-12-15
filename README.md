@@ -5,6 +5,9 @@
 2. **Claim.** The race runs 5 minutes, then the final prices are proven and the market settles. If your side won, press **Claim**.
 3. **Verify, then Try to tamper.** **Verify this result** reruns all 21 checks in your browser. **Try to tamper** changes one CoinGecko price by 1% in a copy of the proof, and the signature check fails.
 
+> ### 📊 Evaluation: [EVALUATION.md](EVALUATION.md)
+> **Pass criteria fixed in advance, results measured on devnet, 13 failure cases each with its test, the data behind every design choice, and all known limitations.** Reproduce the numbers with `npm run stats`.
+
 # Tug
 
 **Back a crypto narrative. The best basket over 6 hours wins the pot.**
@@ -235,6 +238,7 @@ The full list, with the trust model, is in [EVALUATION.md §5](EVALUATION.md#5-l
 | [`cli`](cli) | The verify tool |
 | [`app`](app) | The web app (Next.js) |
 | [`tests`](tests) | Program tests |
+| [**`EVALUATION.md`**](EVALUATION.md) | **Criteria, measured results, failure cases and limitations** |
 
 ## License
 
